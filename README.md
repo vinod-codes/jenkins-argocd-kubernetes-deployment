@@ -1,5 +1,14 @@
 # Deploy to Kubernetes Using Jenkins + ArgoCD GitOps
 
+![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
+![Maven 3.9](https://img.shields.io/badge/Maven-3.9-C71A36?logo=apachemaven&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![ArgoCD 3.6](https://img.shields.io/badge/ArgoCD-3.6-EF7B4D?logo=argo&logoColor=white)
+![Jenkins LTS](https://img.shields.io/badge/Jenkins-2.580-D24939?logo=jenkins&logoColor=white)
+![SonarQube 26.11](https://img.shields.io/badge/SonarQube-26.11-4E9BCD?logo=sonarqube&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Status](https://img.shields.io/badge/Deployment-not%20yet%20deployed-lightgrey)
+
 An end-to-end CI/CD and GitOps pipeline: a Java registration app is built and
 tested by Jenkins, scanned by SonarQube, packaged as a Docker image, and
 deployed to Amazon EKS — where ArgoCD keeps the cluster in sync with Git.
@@ -10,6 +19,24 @@ deployed to Amazon EKS — where ArgoCD keeps the cluster in sync with Git.
 > Jenkins pipeline has run, and no ArgoCD sync has happened yet. Screenshots
 > and deployment evidence will be added after the first real run. Nothing in
 > this README claims a deployment happened.
+
+## Contents
+
+- [Architecture](#architecture)
+- [How it works](#how-it-works)
+- [What was fixed vs the 2023 reference guide](#what-was-fixed-vs-the-2023-reference-guide)
+- [Prerequisites](#prerequisites)
+- [Repository structure](#repository-structure)
+- [Setup](#setup)
+- [Deployment](#deployment)
+- [Build-loop prevention](#build-loop-prevention)
+- [Rollback](#rollback)
+- [Testing](#testing)
+- [Screenshots](#screenshots)
+- [Troubleshooting](#troubleshooting)
+- [Cleanup](#cleanup)
+- [Estimated AWS costs](#estimated-aws-costs)
+- [Author](#author)
 
 ## Architecture
 
