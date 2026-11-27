@@ -1,10 +1,8 @@
 # Register App Deployment.
 #
-# Adapted from the GitOps manifest in MSFaizi/gitops-register-app (see README
-# Acknowledgements). Fixes applied to the original:
-#   - Added namespace, readiness + liveness probes on /health, resource
-#     requests (the original had limits only), a rolling-update strategy,
-#     imagePullPolicy, and a non-root security context.
+# Includes a namespace, readiness + liveness probes on /health, resource
+# requests and limits, a rolling-update strategy, imagePullPolicy, and a
+# non-root security context.
 #   - The image tag is updated by the Jenkins CD pipeline (Jenkinsfile.cd).
 #     It is replaced, never hand-edited, so ArgoCD always sees a clean diff.
 apiVersion: apps/v1

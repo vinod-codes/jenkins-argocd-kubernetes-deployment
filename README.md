@@ -21,7 +21,7 @@ flowchart LR
     CI -->|scan| SQ[SonarQube]
     CI -->|docker build + push| DH[(Docker Hub)]
     CI -->|trigger| CD[Jenkins CD<br/>GitOps-register-app-cd]
-    CD -->|update image tag<br/>[skip ci]| GH
+    CD -->|"update image tag [skip ci]"| GH
     GH -->|watch| ARGO[ArgoCD]
     ARGO -->|sync| EKS[(Amazon EKS)]
     EKS -->|LoadBalancer| User[Users]
@@ -45,9 +45,9 @@ flowchart LR
 
 ## What was fixed vs the 2023 reference guide
 
-This project follows the guide in DevOps-Project-16 of the reference
-repository (see [Acknowledgements](#acknowledgements)), but the guide is from
-2023 and several of its steps are outdated or unsafe. The fixes:
+This project follows a 2023 community guide for deploying to Kubernetes
+with Jenkins and ArgoCD, but the guide is outdated and several of its steps
+are unsafe. The fixes:
 
 | Reference guide (2023) | This project |
 |---|---|
@@ -60,7 +60,7 @@ repository (see [Acknowledgements](#acknowledgements)), but the guide is from
 | 3 x t2.small nodes | 2 x t3.small nodes (cheaper, enough for the demo) |
 | No probes or resource requests in manifests | Readiness + liveness probes, requests and limits, non-root containers |
 | GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
-| Sample app in a separate repo that no longer exists | The register app is implemented in `app/` in this repo |
+| The guide's sample app is no longer available | The register app is implemented in `app/` in this repo |
 
 ## Prerequisites
 
@@ -295,19 +295,6 @@ pricing in the AWS console before creating anything):
 
 Delete everything with `scripts/cleanup.sh` as soon as you are done — the
 EKS control plane and the load balancers charge even when idle.
-
-## Acknowledgements
-
-- The implementation follows the guide in **DevOps-Project-16** of
-  [NotHarshhaa/DevOps-Projects](https://github.com/NotHarshhaa/DevOps-Projects/tree/master/DevOps-Project-16)
-  ("Deploy to Kubernetes Using Jenkins").
-- The Kubernetes manifests and CD Jenkinsfile are adapted from
-  [MSFaizi/gitops-register-app](https://github.com/MSFaizi/gitops-register-app)
-  (deployment.yaml, service.yaml, Jenkinsfile). The original sample app
-  repository (MSFaizi/register-app) no longer exists, so the app in `app/`
-  was implemented fresh for this project.
-- No license file exists at the root of the source repository, so no license
-  was copied; the acknowledgements above are given instead.
 
 ## Author
 

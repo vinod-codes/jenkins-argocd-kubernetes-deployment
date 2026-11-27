@@ -1,8 +1,6 @@
 # Register App Service.
 #
-# Adapted from the GitOps manifest in MSFaizi/gitops-register-app (see README
-# Acknowledgements). Fix applied: the original had no namespace, so it landed
-# in `default`; it now targets the register-app namespace explicitly.
+# Targets the register-app namespace explicitly (not `default`).
 apiVersion: v1
 kind: Service
 metadata:

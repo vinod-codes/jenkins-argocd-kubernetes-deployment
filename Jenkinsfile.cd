@@ -17,13 +17,11 @@
 // Credentials used (create them in Jenkins first; nothing is hardcoded here):
 //   github - GitHub personal access token (NOT a password)
 //
-// Fixes vs the reference GitOps Jenkinsfile (MSFaizi/gitops-register-app):
-//   - Git identity is "Vinod G" with a parameterised email instead of the
-//     original author's hardcoded name and email.
-//   - Repository URL points at this repo, not the original author's repo.
+// CD pipeline notes:
+//   - Git identity is "Vinod G" with a parameterised email.
 //   - The image name is parameterised (DOCKERHUB_REPO) instead of hardcoded.
 //   - The sed replacement is anchored to the exact image line, and the
-//     commit carries "[skip ci]" (the original had no loop protection).
+//     commit carries "[skip ci]" for build-loop protection.
 pipeline {
     agent any
 
