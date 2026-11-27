@@ -1,0 +1,119 @@
+// CI pipeline for the register app.
+//
+// Flow: checkout -> Maven build + unit tests -> SonarQube analysis + quality
+// gate -> Docker build -> push to Docker Hub -> trigger the CD pipeline
+// (Jenkinsfile.cd), which updates the image tag in k8s/deployment.yaml and
+// lets ArgoCD sync it into the cluster.
+//
+// Credentials used (create them in Jenkins first; nothing is hardcoded here):
+//   github                 - GitHub personal access token (NOT a password)
+//   dockerhub              - Docker Hub username + access token
+//   jenkins-sonarqube-token - SonarQube global analysis token
+//
+// Required Jenkins plugins: Pipeline, Git, SonarQube Scanner, Docker Pipeline,
+// Workspace Cleanup, Credentials Binding.
+// Required tools in Manage Jenkins -> Tools: Maven3 (name "Maven3"), JDK 17
+// (name "Java17").
+pipeline {
+    agent { label 'Jenkins-Agent' }
+
+    parameters {
+        string(name: 'DOCKERHUB_REPO', defaultValue: 'vinodg/register-app',
+               description: 'Docker Hub repository for the app image')
+    }
+
+    environment {
+        APP_DIR = 'app'
+        IMAGE_TAG = "1.0.${env.BUILD_NUMBER}"
+        SONAR_PROJECT_KEY = 'vinodg-register-app'
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '5'))
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Cleanup Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Checkout from SCM') {
+            steps {
+                git branch: 'main',
+                    credentialsId: 'github',
+                    url: 'https://github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git'
+            }
+        }
+
+        stage('Build & Test') {
+            steps {
+                dir("${APP_DIR}") {
+                    sh 'mvn -B clean test'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                dir("${APP_DIR}") {
+                    withSonarQubeEnv('sonarqube-server') {
+                        sh 'mvn -B verify sonar:sonar'
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                waitForQualityGate abortPipeline: true
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                dir("${APP_DIR}") {
+                    sh "docker build -t ${params.DOCKERHUB_REPO}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN')]) {
+                    sh '''
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker push ${DOCKERHUB_REPO}:${IMAGE_TAG}
+                        docker tag ${DOCKERHUB_REPO}:${IMAGE_TAG} ${DOCKERHUB_REPO}:latest
+                        docker push ${DOCKERHUB_REPO}:latest
+                    '''
+                }
+            }
+        }
+
+        stage('Trigger CD Pipeline') {
+            steps {
+                build job: 'GitOps-register-app-cd',
+                      parameters: [string(name: 'IMAGE_TAG', value: "${IMAGE_TAG}")],
+                      wait: false
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+        }
+        success {
+            echo "CI passed. Image ${params.DOCKERHUB_REPO}:${IMAGE_TAG} pushed; CD triggered."
+        }
+        failure {
+            echo 'CI failed. Check the failing stage above.'
+        }
+    }
+}

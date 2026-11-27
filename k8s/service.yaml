@@ -1,0 +1,21 @@
+# Register App Service.
+#
+# Adapted from the GitOps manifest in MSFaizi/gitops-register-app (see README
+# Acknowledgements). Fix applied: the original had no namespace, so it landed
+# in `default`; it now targets the register-app namespace explicitly.
+apiVersion: v1
+kind: Service
+metadata:
+  name: register-app-service
+  namespace: register-app
+  labels:
+    app: register-app
+spec:
+  type: LoadBalancer
+  selector:
+    app: register-app
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http

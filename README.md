@@ -1,0 +1,314 @@
+# Deploy to Kubernetes Using Jenkins + ArgoCD GitOps
+
+An end-to-end CI/CD and GitOps pipeline: a Java registration app is built and
+tested by Jenkins, scanned by SonarQube, packaged as a Docker image, and
+deployed to Amazon EKS — where ArgoCD keeps the cluster in sync with Git.
+
+> **Status: not yet deployed.** The app, pipelines, manifests and setup
+> scripts in this repository have been written and tested locally (see
+> [Testing](#testing)), but no AWS resources have been provisioned, no
+> Jenkins pipeline has run, and no ArgoCD sync has happened yet. Screenshots
+> and deployment evidence will be added after the first real run. Nothing in
+> this README claims a deployment happened.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Dev[Developer] -->|git push| GH[(GitHub)]
+    GH -->|webhook / Poll SCM| CI[Jenkins CI<br/>register-app-ci]
+    CI -->|mvn test| Tests[Unit Tests]
+    CI -->|scan| SQ[SonarQube]
+    CI -->|docker build + push| DH[(Docker Hub)]
+    CI -->|trigger| CD[Jenkins CD<br/>GitOps-register-app-cd]
+    CD -->|update image tag<br/>[skip ci]| GH
+    GH -->|watch| ARGO[ArgoCD]
+    ARGO -->|sync| EKS[(Amazon EKS)]
+    EKS -->|LoadBalancer| User[Users]
+```
+
+## How it works
+
+1. A developer pushes code to GitHub.
+2. The Jenkins CI job (`register-app-ci`, see `Jenkinsfile`) checks out the
+   code, runs `mvn clean test`, analyses it with SonarQube and enforces the
+   quality gate.
+3. If the gate passes, Jenkins builds the Docker image and pushes it to
+   Docker Hub.
+4. Jenkins triggers the CD job (`GitOps-register-app-cd`, see
+   `Jenkinsfile.cd`), which updates the image tag in `k8s/deployment.yaml`
+   and pushes the change back to GitHub.
+5. ArgoCD watches this repository. It detects the manifest change and syncs
+   it into the EKS cluster automatically (prune + self-heal enabled).
+6. The new version rolls out with a zero-downtime rolling update, and the
+   readiness probe on `/health` only sends traffic once the pod is ready.
+
+## What was fixed vs the 2023 reference guide
+
+This project follows the guide in DevOps-Project-16 of the reference
+repository (see [Acknowledgements](#acknowledgements)), but the guide is from
+2023 and several of its steps are outdated or unsafe. The fixes:
+
+| Reference guide (2023) | This project |
+|---|---|
+| kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
+| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release |
+| SonarQube 9.9.0 | SonarQube 10.7.0.96327 (LTS-era release) |
+| IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
+| GitHub **password** for repo access | GitHub personal access token (passwords no longer work) |
+| SonarQube DB password written in the guide | Read from `SONAR_DB_PASSWORD`, never stored in a file |
+| 3 x t2.small nodes | 2 x t3.small nodes (cheaper, enough for the demo) |
+| No probes or resource requests in manifests | Readiness + liveness probes, requests and limits, non-root containers |
+| GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
+| Sample app in a separate repo that no longer exists | The register app is implemented in `app/` in this repo |
+
+## Prerequisites
+
+- An AWS account with permission to create EKS clusters, EC2 instances and
+  IAM roles. **Nothing is created automatically** — every resource in this
+  project is created by running the scripts yourself.
+- A GitHub account and a personal access token (classic PAT with `repo`
+  scope). GitHub no longer accepts account passwords for git operations.
+- A Docker Hub account and an access token.
+- A local machine (or the bootstrap EC2 instance) with `git`, `curl` and
+  `bash`. Java 17 and Maven are needed only to build the app locally.
+
+## Repository structure
+
+```
+.
+├── Jenkinsfile                 # CI pipeline: build, test, SonarQube, Docker, trigger CD
+├── Jenkinsfile.cd              # CD pipeline: update image tag in Git, ArgoCD syncs it
+├── sonar-project.properties    # SonarQube project settings
+├── app/
+│   ├── pom.xml                 # Maven build (Java 17, JUnit 5)
+│   ├── Dockerfile              # Multi-stage build, non-root, /health healthcheck
+│   └── src/
+│       ├── main/java/com/vinodg/registerapp/   # RegisterApp, UserStore, User
+│       ├── main/resources/static/index.html     # Registration form
+│       └── test/java/com/vinodg/registerapp/    # Unit + HTTP tests
+├── k8s/
+│   ├── namespace.yaml          # register-app namespace
+│   ├── deployment.yaml         # 2 replicas, probes, resource limits
+│   ├── service.yaml            # LoadBalancer service on port 8080
+│   └── argocd-application.yaml # ArgoCD Application (automated sync)
+├── iam/
+│   └── eksctl-policy.json      # Scoped IAM policy for eksctl (no AdministratorAccess)
+└── scripts/
+    ├── setup-jenkins.sh        # Jenkins master + agent install
+    ├── setup-sonarqube.sh      # SonarQube + PostgreSQL install
+    ├── setup-eks.sh            # AWS CLI, kubectl, eksctl, cluster creation
+    ├── install-argocd.sh       # ArgoCD install + cluster registration
+    └── cleanup.sh              # Tears everything down
+```
+
+## Setup
+
+### 1. Jenkins
+
+Run `scripts/setup-jenkins.sh` on the Jenkins-Master EC2 instance (Ubuntu
+24.04, t2.micro is enough for the master; the agent needs Docker, so use
+t2.medium or larger for it). Then, in Jenkins:
+
+- Set the built-in node executors to 0; create the `Jenkins-Agent` node
+  (Permanent Agent, 2 executors, `/home/ubuntu`, label `Jenkins-Agent`,
+  launch via SSH with the master's key).
+- Manage Jenkins → Tools: add Maven `Maven3` and JDK `Java17`.
+- Manage Jenkins → Credentials: add `github` (GitHub PAT),
+  `dockerhub` (Docker Hub token) and `jenkins-sonarqube-token`
+  (SonarQube token, created in step 2).
+- Install plugins: Pipeline, Git, SonarQube Scanner, Docker Pipeline,
+  Workspace Cleanup, Credentials Binding.
+- Create the jobs: `register-app-ci` (pipeline script from SCM,
+  `Jenkinsfile`) and `GitOps-register-app-cd` (pipeline script from SCM,
+  `Jenkinsfile.cd`). Enable **Poll SCM** on the CI job (e.g. every minute:
+  `* * * * *`) so pushes trigger builds.
+
+### 2. SonarQube
+
+Run `scripts/setup-sonarqube.sh` on its own EC2 instance (t3.medium,
+Ubuntu 24.04). Set `SONAR_DB_PASSWORD` in the environment first — it is
+never stored in the script. Open port 9000 in the security group, log in as
+`admin`/`admin`, change the password, then create a global analysis token
+named `jenkins-sonarqube-token` and add it to Jenkins. In Jenkins, add the
+SonarQube server `sonarqube-server` (Manage Jenkins → System) pointing at
+`http://<private-ip-of-sonarqube>:9000`, and the SonarQube Scanner tool
+`sonarqube-scanner`.
+
+### 3. EKS cluster
+
+1. Create an IAM role for the bootstrap instance and attach
+   `iam/eksctl-policy.json` to it. Do **not** attach AdministratorAccess.
+2. Run `scripts/setup-eks.sh` on the bootstrap EC2 instance. It installs
+   the AWS CLI, kubectl (latest stable) and eksctl, then creates the cluster
+   `register-app` in `ap-south-1` with 2 x t3.small managed nodes.
+3. Verify: `kubectl get nodes`.
+
+### 4. ArgoCD
+
+Run `scripts/install-argocd.sh` on the bootstrap server. It installs ArgoCD
+in the `argocd` namespace, exposes `argocd-server` through a LoadBalancer,
+and prints the initial admin password. Log in, change the password, connect
+this repository (Settings → Repositories, type `git`, auth with username +
+PAT), then apply the Application:
+
+```bash
+kubectl apply -f k8s/argocd-application.yaml
+```
+
+## Deployment
+
+Push a change to `app/` on the `main` branch. Jenkins builds, tests, scans
+and publishes the image, the CD job updates the tag in
+`k8s/deployment.yaml`, and ArgoCD syncs the new version into the cluster.
+Check the rollout:
+
+```bash
+kubectl get pods -n register-app
+kubectl get svc -n register-app   # copy the LoadBalancer DNS name
+```
+
+Open `http://<loadbalancer-dns>:8080` — the registration form loads.
+Register a user, then check `http://<loadbalancer-dns>:8080/users`.
+
+## Build-loop prevention
+
+The CD job commits to the same repository it checks out. Without protection,
+that commit would trigger the job again, forever. Two guards stop it:
+
+1. Every manifest-update commit ends with `[skip ci]`.
+2. In the CD job configuration, enable the Git plugin behaviour **"Polling
+   ignores commits with certain messages"** with the regex
+   `.*\[skip ci\].*`.
+
+The CI job is not affected: it watches `app/` changes and is triggered by
+code pushes, not by manifest commits (the CD commit only touches
+`k8s/deployment.yaml`).
+
+## Rollback
+
+**Option 1 — Git revert (recommended, the GitOps way):**
+
+```bash
+git log --oneline k8s/deployment.yaml        # find the last good commit
+git revert <commit>                          # revert the tag update
+git push origin main
+```
+
+ArgoCD detects the revert and syncs the previous image back automatically.
+
+**Option 2 — kubectl (fast, manual):**
+
+```bash
+kubectl rollout undo deployment/register-app-deployment -n register-app
+kubectl rollout status deployment/register-app-deployment -n register-app
+```
+
+Option 2 fixes the cluster immediately, but ArgoCD's self-heal will revert
+it to whatever Git says on the next sync — so always follow up with a Git
+revert (Option 1) to make the rollback permanent.
+
+## Testing
+
+Local tests (no cluster, no Jenkins, no AWS needed):
+
+```bash
+cd app
+mvn clean test
+```
+
+Expected: 8 tests, 0 failures — validation rules (blank name, bad email,
+short password, duplicate email), password hashing, JSON output, and server
+startup. In this sandbox Maven runs offline against a pre-populated local
+repository (`-o -Dmaven.repo.local=~/workspace/.m2`) because the sandbox
+blocks Java TCP connections to Maven Central; on a Jenkins agent or a
+developer machine with normal network access, plain `mvn clean test` works.
+
+Live end-to-end check (run 27 Nov 2026, app built and run locally, hit with
+curl — all passed):
+
+```text
+GET  /health                    -> 200 {"status":"ok","service":"register-app"}
+POST /register (valid user)     -> 201 {"id":1,"name":"Vinod G","email":"vinod@example.com",...}
+POST /register (bad email)      -> 400 {"error":"A valid email address is required."}
+POST /register (duplicate mail) -> 400 {"error":"This email is already registered."}
+GET  /users                     -> 200 [{"id":1,"name":"Vinod G","email":"vinod@example.com",...}]
+GET  /users/1                   -> 200 (the user)
+GET  /users/99                  -> 404 {"error":"User not found."}
+GET  /                          -> 200 (registration form)
+```
+
+No password or password hash appears in any API response.
+
+Static checks run before every push:
+
+```bash
+python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('k8s/*.yaml')]"  # YAML parse
+bash -n scripts/*.sh                                       # shell syntax
+grep -rE "AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|password\s*=\s*['\"][^'\"]+['\"]" --exclude-dir=target . || true  # secrets scan
+```
+
+Not tested locally (needs real infrastructure, documented honestly):
+
+- The Jenkins pipeline runs (no Jenkins here).
+- ArgoCD sync and `kubectl apply` (no cluster here).
+- Docker image build (no Docker daemon here).
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Jenkins agent shows offline | Check the SSH key in the agent credentials and that port 22 is open from the master to the agent's private IP. |
+| `mvn: command not found` in Jenkins | Add the Maven tool named `Maven3` in Manage Jenkins → Tools. |
+| SonarQube quality gate fails | Open the SonarQube project, read the failing condition (coverage, duplications, bugs), fix the code, push again. |
+| ArgoCD app shows `OutOfSync` | Open the app in the ArgoCD UI, check the diff — usually a field ArgoCD does not manage (e.g. `kubectl.kubernetes.io/last-applied-configuration`). Use "Refresh" then "Sync". |
+| Pods stuck in `ImagePullBackOff` | The image tag in `k8s/deployment.yaml` does not exist on Docker Hub. Check the CI job pushed it and that `DOCKERHUB_REPO` matches. |
+| Pods stuck in `Pending` | The EKS node group may be out of capacity — check `kubectl describe pod` and the node group in the AWS console. |
+| `argocd login` fails | Use the LoadBalancer DNS name (not the cluster IP) and the updated admin password, not the initial one. |
+| CD job loops forever | The `[skip ci]` guard is missing — check the commit message and the "Polling ignores commits" regex in the job config. |
+
+## Cleanup
+
+```bash
+bash scripts/cleanup.sh
+```
+
+This deletes the ArgoCD application, the workloads and the EKS cluster.
+Then terminate the four EC2 instances (Jenkins-Master, Jenkins-Agent,
+SonarQube, bootstrap) from the AWS console — the script prints the command
+but does not run it, so nothing is deleted by accident.
+
+## Estimated AWS costs
+
+Rough figures for `ap-south-1` if the stack is left running (verify current
+pricing in the AWS console before creating anything):
+
+| Resource | Approx. cost |
+|---|---|
+| EKS control plane | ~$73/month |
+| 2 x t3.small nodes | ~$30/month |
+| 2 x t2.micro (Jenkins master + agent) | ~$17/month |
+| 1 x t3.medium (SonarQube) | ~$30/month |
+| 1 x t2.micro (bootstrap) | ~$8/month |
+| LoadBalancers (app + ArgoCD) | ~$32/month |
+| **Total** | **~$190/month** |
+
+Delete everything with `scripts/cleanup.sh` as soon as you are done — the
+EKS control plane and the load balancers charge even when idle.
+
+## Acknowledgements
+
+- The implementation follows the guide in **DevOps-Project-16** of
+  [NotHarshhaa/DevOps-Projects](https://github.com/NotHarshhaa/DevOps-Projects/tree/master/DevOps-Project-16)
+  ("Deploy to Kubernetes Using Jenkins").
+- The Kubernetes manifests and CD Jenkinsfile are adapted from
+  [MSFaizi/gitops-register-app](https://github.com/MSFaizi/gitops-register-app)
+  (deployment.yaml, service.yaml, Jenkinsfile). The original sample app
+  repository (MSFaizi/register-app) no longer exists, so the app in `app/`
+  was implemented fresh for this project.
+- No license file exists at the root of the source repository, so no license
+  was copied; the acknowledgements above are given instead.
+
+## Author
+
+**Vinod G**

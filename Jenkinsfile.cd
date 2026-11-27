@@ -1,0 +1,106 @@
+// CD (GitOps) pipeline for the register app.
+//
+// Flow: checkout this repo -> update the image tag in k8s/deployment.yaml ->
+// commit + push back to GitHub -> ArgoCD detects the change and syncs it
+// into the cluster.
+//
+// BUILD-LOOP PREVENTION (read this before changing the commit message):
+// This job commits to the same repository it checks out. If it is configured
+// to poll SCM, that commit would trigger the job again, forever. Two guards
+// stop that:
+//   1. The commit message ends with "[skip ci]".
+//   2. In the job configuration, enable the Git plugin behaviour
+//      "Polling ignores commits with certain messages" with the regular
+//      expression: .*\[skip ci\].*
+// With both guards in place, the tag-update commit never retriggers this job.
+//
+// Credentials used (create them in Jenkins first; nothing is hardcoded here):
+//   github - GitHub personal access token (NOT a password)
+//
+// Fixes vs the reference GitOps Jenkinsfile (MSFaizi/gitops-register-app):
+//   - Git identity is "Vinod G" with a parameterised email instead of the
+//     original author's hardcoded name and email.
+//   - Repository URL points at this repo, not the original author's repo.
+//   - The image name is parameterised (DOCKERHUB_REPO) instead of hardcoded.
+//   - The sed replacement is anchored to the exact image line, and the
+//     commit carries "[skip ci]" (the original had no loop protection).
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'IMAGE_TAG', defaultValue: '',
+               description: 'Image tag produced by the CI pipeline, e.g. 1.0.42')
+        string(name: 'DOCKERHUB_REPO', defaultValue: 'vinodg/register-app',
+               description: 'Docker Hub repository for the app image')
+        string(name: 'GIT_USER_EMAIL', defaultValue: '',
+               description: 'Email used for the manifest-update commit (required)')
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '5'))
+        timeout(time: 15, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Cleanup Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Checkout from SCM') {
+            steps {
+                git branch: 'main',
+                    credentialsId: 'github',
+                    url: 'https://github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git'
+            }
+        }
+
+        stage('Update the Deployment Tag') {
+            steps {
+                sh '''
+                    if [ -z "${IMAGE_TAG}" ]; then
+                      echo "IMAGE_TAG parameter is empty. Aborting."
+                      exit 1
+                    fi
+                    echo "--- Before ---"
+                    grep 'image:' k8s/deployment.yaml
+                    sed -i "s|image: ${DOCKERHUB_REPO}:.*|image: ${DOCKERHUB_REPO}:${IMAGE_TAG}|" k8s/deployment.yaml
+                    echo "--- After ---"
+                    grep 'image:' k8s/deployment.yaml
+                '''
+            }
+        }
+
+        stage('Push the Changed Deployment File') {
+            steps {
+                sh '''
+                    if [ -z "${GIT_USER_EMAIL}" ]; then
+                      echo "GIT_USER_EMAIL parameter is empty. Set it in the job parameters."
+                      exit 1
+                    fi
+                    git config user.name "Vinod G"
+                    git config user.email "${GIT_USER_EMAIL}"
+                    git add k8s/deployment.yaml
+                    git diff --cached --quiet && echo "No change to commit." && exit 0
+                    git commit -m "Update register-app image to ${IMAGE_TAG} [skip ci]"
+                '''
+                withCredentials([usernamePassword(
+                    credentialsId: 'github',
+                    usernameVariable: 'GIT_USER',
+                    passwordVariable: 'GIT_TOKEN')]) {
+                    sh 'git push https://${GIT_USER}:${GIT_TOKEN}@github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git main'
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Manifest updated to ${params.DOCKERHUB_REPO}:${params.IMAGE_TAG}. ArgoCD will sync it automatically."
+        }
+        failure {
+            echo 'CD failed. Check the failing stage above.'
+        }
+    }
+}

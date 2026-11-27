@@ -1,0 +1,65 @@
+# Register App Deployment.
+#
+# Adapted from the GitOps manifest in MSFaizi/gitops-register-app (see README
+# Acknowledgements). Fixes applied to the original:
+#   - Added namespace, readiness + liveness probes on /health, resource
+#     requests (the original had limits only), a rolling-update strategy,
+#     imagePullPolicy, and a non-root security context.
+#   - The image tag is updated by the Jenkins CD pipeline (Jenkinsfile.cd).
+#     It is replaced, never hand-edited, so ArgoCD always sees a clean diff.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: register-app-deployment
+  namespace: register-app
+  labels:
+    app: register-app
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: register-app
+  template:
+    metadata:
+      labels:
+        app: register-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: register-app
+          image: vinodg/register-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: PORT
+              value: "8080"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 3rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; }
+    label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
+    input { width: 100%; padding: 0.6rem; border: 1px solid #999; border-radius: 6px; box-sizing: border-box; }
+    button { margin-top: 1.25rem; padding: 0.7rem 1.4rem; border: 0; border-radius: 6px; background: #0b5fff; color: #fff; font-size: 1rem; cursor: pointer; }
+    #result { margin-top: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Register App</h1>
+  <p>Create an account. This is the demo app deployed by the Jenkins + ArgoCD GitOps pipeline.</p>
+  <form id="register-form">
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" required>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required>
+    <label for="password">Password (at least 8 characters)</label>
+    <input id="password" name="password" type="password" minlength="8" required>
+    <button type="submit">Register</button>
+  </form>
+  <p id="result"></p>
+  <p><a href="/users">View registered users</a> &middot; <a href="/health">Health check</a></p>
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const response = await fetch('/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(form)
+      });
+      const result = document.getElementById('result');
+      const data = await response.json();
+      result.textContent = response.ok
+        ? 'Registered! Welcome, ' + data.name + ' (id ' + data.id + ').'
+        : 'Error: ' + (data.error || 'Registration failed.');
+    });
+  </script>
+</body>
+</html>
