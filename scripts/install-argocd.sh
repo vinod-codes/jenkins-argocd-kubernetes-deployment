@@ -37,8 +37,8 @@ echo "password, then connect this repository (Settings -> Repositories):"
 echo "  Type: git, URL: https://github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git"
 echo "  Auth: username + personal access token (never a password)."
 echo
-echo "Then create the Application from k8s/argocd-application.yaml:"
-echo "  kubectl apply -f k8s/argocd-application.yaml"
+echo "Then create the Application from argocd/application.yaml:"
+echo "  kubectl apply -f argocd/application.yaml"
 echo
 echo "Or, from the CLI (after 'argocd login <dns>'):"
 echo "  argocd app create register-app --repo https://github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git \\"

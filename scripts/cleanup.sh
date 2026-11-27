@@ -10,7 +10,7 @@ CLUSTER_NAME="${CLUSTER_NAME:-register-app}"
 REGION="${REGION:-ap-south-1}"
 
 echo "=== Remove the ArgoCD application and workloads ==="
-kubectl delete -f k8s/argocd-application.yaml --ignore-not-found
+kubectl delete -f argocd/application.yaml --ignore-not-found
 kubectl delete -f k8s/ --ignore-not-found
 
 echo "=== Delete the EKS cluster (this also removes its node group) ==="

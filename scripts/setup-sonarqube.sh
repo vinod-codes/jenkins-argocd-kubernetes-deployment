@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Sets up SonarQube on Ubuntu 24.04 with PostgreSQL.
 # Based on the reference guide (DevOps-Project-16), updated:
-#   - SonarQube 10.7.0.96327 (LTS-era release) instead of 9.9.0.65466.
-#     Check https://www.sonarsource.com/products/sonarqube/downloads/ for a
-#     newer LTS before a fresh install and update SONAR_VERSION below.
+#   - SonarQube Community Build 26.11.0.134175 (Nov 2026) instead of
+#     9.9.0.65466. Check https://www.sonarsource.com/products/sonarqube/downloads/
+#     for a newer release before a fresh install and update SONAR_VERSION below.
+#   - SonarQube 26.x needs a full JDK 21 or 25 to run — Java 17 no longer
+#     works for the server (and is deprecated for scanners too).
 #   - PostgreSQL 16 (the guide used the distro default).
 #   - The database password is read from the environment (SONAR_DB_PASSWORD),
 #     never written into this script.
 # Run on the SonarQube EC2 instance (t3.medium or larger) as a user with sudo.
 set -euo pipefail
 
-SONAR_VERSION="${SONAR_VERSION:-10.7.0.96327}"
+SONAR_VERSION="${SONAR_VERSION:-26.11.0.134175}"
 SONAR_DB_PASSWORD="${SONAR_DB_PASSWORD:?Set SONAR_DB_PASSWORD before running this script.}"
 
 echo "=== PostgreSQL ==="
@@ -24,15 +26,15 @@ sudo -u postgres psql -c "CREATE USER sonar WITH ENCRYPTED PASSWORD '${SONAR_DB_
 sudo -u postgres psql -c "CREATE DATABASE sonarqube OWNER sonar;"
 sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE sonarqube TO sonar;"
 
-echo "=== Java 17 ==="
+echo "=== Java 21 (full JDK — SonarQube 26.x will not run on Java 17) ==="
 sudo apt update
-sudo apt install -y temurin-17-jdk || sudo apt install -y openjdk-17-jdk
+sudo apt install -y openjdk-21-jdk
 /usr/bin/java --version
 
 echo "=== Kernel tuning for SonarQube ==="
-echo "sonarqube   -   nofile   65536" | sudo tee -a /etc/security/limits.conf
-echo "sonarqube   -   nproc    4097" | sudo tee -a /etc/security/limits.conf
-echo "vm.max_map_count=262144" | sudo tee -a /etc/sysctl.conf
+echo "sonarqube   -   nofile   131072" | sudo tee -a /etc/security/limits.conf
+echo "sonarqube   -   nproc    8192" | sudo tee -a /etc/security/limits.conf
+echo "vm.max_map_count=524288" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 
 echo "=== SonarQube ${SONAR_VERSION} ==="
@@ -66,8 +68,8 @@ ExecStop=/opt/sonarqube/bin/linux-x86-64/sonar.sh stop
 User=sonar
 Group=sonar
 Restart=always
-LimitNOFILE=65536
-LimitNPROC=4096
+LimitNOFILE=131072
+LimitNPROC=8192
 
 [Install]
 WantedBy=multi-user.target

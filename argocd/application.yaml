@@ -1,0 +1,29 @@
+# ArgoCD Application for the register app.
+#
+# This file lives OUTSIDE the synced path on purpose: ArgoCD watches this
+# repository (path: k8s) and syncs it into the cluster, so the Application
+# manifest itself must not sit inside k8s/ — ArgoCD would then manage (and
+# could prune) its own Application object.
+# Sync policy is automated with prune + self-heal, matching the setup in the
+# reference guide — so a manifest change merged to main reaches the cluster
+# without any manual kubectl apply.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: register-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vinod-codes/jenkins-argocd-kubernetes-deployment.git
+    targetRevision: HEAD
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: register-app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

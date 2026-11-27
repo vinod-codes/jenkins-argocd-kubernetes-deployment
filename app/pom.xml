@@ -36,6 +36,20 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
             </plugin>
+            <!-- Pinned so `mvn clean test` works on ANY Maven version, offline
+                 or online: Maven 3.8.x defaults to clean-plugin 2.5 and
+                 resources-plugin 2.6, which are not in a fresh local repo.
+                 3.2.0 / 3.3.1 are also Maven 3.9.x's defaults. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>3.2.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

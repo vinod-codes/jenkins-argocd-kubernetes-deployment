@@ -12,8 +12,8 @@
 //
 // Required Jenkins plugins: Pipeline, Git, SonarQube Scanner, Docker Pipeline,
 // Workspace Cleanup, Credentials Binding.
-// Required tools in Manage Jenkins -> Tools: Maven3 (name "Maven3"), JDK 17
-// (name "Java17").
+// Required tools in Manage Jenkins -> Tools: Maven3 (name "Maven3"), JDK 21
+// (name "Java21"). Jenkins LTS 2.580.2+ needs Java 21 or 25.
 pipeline {
     agent { label 'Jenkins-Agent' }
 

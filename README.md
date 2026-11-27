@@ -52,8 +52,9 @@ are unsafe. The fixes:
 | Reference guide (2023) | This project |
 |---|---|
 | kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
-| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release |
-| SonarQube 9.9.0 | SonarQube 10.7.0.96327 (LTS-era release) |
+| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.3 as of Nov 2026) |
+| SonarQube 9.9.0 | SonarQube Community Build 26.11.0.134175 (Nov 2026; needs a full JDK 21+) |
+| Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.2 needs Java 21 or 25; Java 17 unsupported since 2.555.1) |
 | IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
 | GitHub **password** for repo access | GitHub personal access token (passwords no longer work) |
 | SonarQube DB password written in the guide | Read from `SONAR_DB_PASSWORD`, never stored in a file |
@@ -71,7 +72,8 @@ are unsafe. The fixes:
   scope). GitHub no longer accepts account passwords for git operations.
 - A Docker Hub account and an access token.
 - A local machine (or the bootstrap EC2 instance) with `git`, `curl` and
-  `bash`. Java 17 and Maven are needed only to build the app locally.
+  `bash`. Java 17+ and Maven are needed only to build the app locally.
+  (Jenkins and SonarQube themselves need Java 21 — see the setup scripts.)
 
 ## Repository structure
 
@@ -90,8 +92,10 @@ are unsafe. The fixes:
 ├── k8s/
 │   ├── namespace.yaml          # register-app namespace
 │   ├── deployment.yaml         # 2 replicas, probes, resource limits
-│   ├── service.yaml            # LoadBalancer service on port 8080
-│   └── argocd-application.yaml # ArgoCD Application (automated sync)
+│   └── service.yaml            # LoadBalancer service on port 8080
+├── argocd/
+│   └── application.yaml        # ArgoCD Application (automated sync; kept
+│                               # outside k8s/ so ArgoCD does not manage itself)
 ├── iam/
 │   └── eksctl-policy.json      # Scoped IAM policy for eksctl (no AdministratorAccess)
 └── scripts/
@@ -113,7 +117,7 @@ t2.medium or larger for it). Then, in Jenkins:
 - Set the built-in node executors to 0; create the `Jenkins-Agent` node
   (Permanent Agent, 2 executors, `/home/ubuntu`, label `Jenkins-Agent`,
   launch via SSH with the master's key).
-- Manage Jenkins → Tools: add Maven `Maven3` and JDK `Java17`.
+- Manage Jenkins → Tools: add Maven `Maven3` and JDK `Java21`.
 - Manage Jenkins → Credentials: add `github` (GitHub PAT),
   `dockerhub` (Docker Hub token) and `jenkins-sonarqube-token`
   (SonarQube token, created in step 2).
@@ -153,7 +157,7 @@ this repository (Settings → Repositories, type `git`, auth with username +
 PAT), then apply the Application:
 
 ```bash
-kubectl apply -f k8s/argocd-application.yaml
+kubectl apply -f argocd/application.yaml
 ```
 
 ## Deployment
@@ -243,7 +247,7 @@ No password or password hash appears in any API response.
 Static checks run before every push:
 
 ```bash
-python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('k8s/*.yaml')]"  # YAML parse
+python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('k8s/*.yaml') + glob.glob('argocd/*.yaml')]"  # YAML parse
 bash -n scripts/*.sh                                       # shell syntax
 grep -rE "AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|password\s*=\s*['\"][^'\"]+['\"]" --exclude-dir=target . || true  # secrets scan
 ```
