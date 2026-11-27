@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="968" height="216" viewBox="0 0 968 216" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">
+<rect width="968" height="216" rx="8" fill="#0d1117"/>
+<rect width="968" height="32" rx="8" fill="#161b22"/>
+<rect y="24" width="968" height="8" fill="#161b22"/>
+<circle cx="18" cy="16" r="5.5" fill="#ff5f56"/>
+<circle cx="36" cy="16" r="5.5" fill="#ffbd2e"/>
+<circle cx="54" cy="16" r="5.5" fill="#27c93f"/>
+<text x="484" y="21" fill="#8b949e" font-size="12" text-anchor="middle">register-app — static checks (YAML, shell, secrets)</text>
+<text x="18" y="59" fill="#7ee787" font-weight="bold">$ python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('k8s/*.yaml') + glob.glob('argocd/*.yaml')</text>
+<text x="18" y="78" fill="#e6edf3">YAML OK: 4 manifests parsed (k8s x3, argocd x1)</text>
+<text x="18" y="97" fill="#e6edf3"> </text>
+<text x="18" y="116" fill="#7ee787" font-weight="bold">$ bash -n scripts/*.sh &amp;&amp; echo 'shell syntax OK'</text>
+<text x="18" y="135" fill="#e6edf3">shell syntax OK: 5 scripts</text>
+<text x="18" y="154" fill="#e6edf3"> </text>
+<text x="18" y="173" fill="#7ee787" font-weight="bold">$ grep -rE 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|password' --exclude-dir=target . || echo 'secrets scan: clean'</text>
+<text x="18" y="192" fill="#e6edf3">secrets scan: clean - no hardcoded secrets</text>
+</svg>

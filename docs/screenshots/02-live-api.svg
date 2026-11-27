@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="905" height="843" viewBox="0 0 905 843" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">
+<rect width="905" height="843" rx="8" fill="#0d1117"/>
+<rect width="905" height="32" rx="8" fill="#161b22"/>
+<rect y="24" width="905" height="8" fill="#161b22"/>
+<circle cx="18" cy="16" r="5.5" fill="#ff5f56"/>
+<circle cx="36" cy="16" r="5.5" fill="#ffbd2e"/>
+<circle cx="54" cy="16" r="5.5" fill="#27c93f"/>
+<text x="452" y="21" fill="#8b949e" font-size="12" text-anchor="middle">register-app — live API check (curl, port 18080)</text>
+<text x="18" y="59" fill="#7ee787" font-weight="bold">$ PORT=18080 java -jar target/register-app-1.0.0.jar</text>
+<text x="18" y="78" fill="#e6edf3">== server started (PID 33250) ==</text>
+<text x="18" y="97" fill="#e6edf3"> </text>
+<text x="18" y="116" fill="#7ee787" font-weight="bold">$ curl -s http://localhost:18080/health</text>
+<text x="18" y="135" fill="#e6edf3">{"status":"ok","service":"register-app"}</text>
+<text x="18" y="154" fill="#e6edf3">HTTP 200</text>
+<text x="18" y="173" fill="#e6edf3"> </text>
+<text x="18" y="192" fill="#7ee787" font-weight="bold">$ curl -s http://localhost:18080/ | head -c 200</text>
+<text x="18" y="211" fill="#e6edf3">&lt;!DOCTYPE html&gt;</text>
+<text x="18" y="230" fill="#e6edf3">&lt;html lang="en"&gt;</text>
+<text x="18" y="249" fill="#e6edf3">&lt;head&gt;</text>
+<text x="18" y="268" fill="#e6edf3">  &lt;meta charset="UTF-8"&gt;</text>
+<text x="18" y="287" fill="#e6edf3">  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</text>
+<text x="18" y="306" fill="#e6edf3">  &lt;title&gt;Register App&lt;/title&gt;</text>
+<text x="18" y="325" fill="#e6edf3">  &lt;style&gt;</text>
+<text x="18" y="344" fill="#e6edf3">    body { font-family</text>
+<text x="18" y="363" fill="#e6edf3">(registration form HTML, truncated)</text>
+<text x="18" y="382" fill="#e6edf3"> </text>
+<text x="18" y="401" fill="#7ee787" font-weight="bold">$ curl -s -X POST http://localhost:18080/register -d 'name=Vinod G&amp;email=vinod@example.com&amp;password=secret123'</text>
+<text x="18" y="420" fill="#e6edf3">{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-11-27T17:07:54.635250126Z"}</text>
+<text x="18" y="439" fill="#e6edf3">HTTP 201</text>
+<text x="18" y="458" fill="#e6edf3"> </text>
+<text x="18" y="477" fill="#7ee787" font-weight="bold">$ curl -s -X POST http://localhost:18080/register -d 'name=Bad&amp;email=not-an-email&amp;password=secret123'</text>
+<text x="18" y="496" fill="#e6edf3">{"error":"A valid email address is required."}</text>
+<text x="18" y="515" fill="#e6edf3">HTTP 400</text>
+<text x="18" y="534" fill="#e6edf3"> </text>
+<text x="18" y="553" fill="#7ee787" font-weight="bold">$ curl -s -X POST http://localhost:18080/register -d 'name=Again&amp;email=vinod@example.com&amp;password=secret123'</text>
+<text x="18" y="572" fill="#e6edf3">{"error":"This email is already registered."}</text>
+<text x="18" y="591" fill="#e6edf3">HTTP 400</text>
+<text x="18" y="610" fill="#e6edf3"> </text>
+<text x="18" y="629" fill="#7ee787" font-weight="bold">$ curl -s http://localhost:18080/users</text>
+<text x="18" y="648" fill="#e6edf3">[{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-11-27T17:07:54.635250126Z"}]</text>
+<text x="18" y="667" fill="#e6edf3">HTTP 200</text>
+<text x="18" y="686" fill="#e6edf3"> </text>
+<text x="18" y="705" fill="#7ee787" font-weight="bold">$ curl -s http://localhost:18080/users/1</text>
+<text x="18" y="724" fill="#e6edf3">{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-11-27T17:07:54.635250126Z"}</text>
+<text x="18" y="743" fill="#e6edf3">HTTP 200</text>
+<text x="18" y="762" fill="#e6edf3"> </text>
+<text x="18" y="781" fill="#7ee787" font-weight="bold">$ curl -s http://localhost:18080/users/99</text>
+<text x="18" y="800" fill="#e6edf3">{"error":"User not found."}</text>
+<text x="18" y="819" fill="#e6edf3">HTTP 404</text>
+</svg>

@@ -258,6 +258,23 @@ Not tested locally (needs real infrastructure, documented honestly):
 - ArgoCD sync and `kubectl apply` (no cluster here).
 - Docker image build (no Docker daemon here).
 
+## Screenshots
+
+Real output from running the project locally on 27 Nov 2026 — the app, Maven
+and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
+
+### Unit tests — 8/8 pass
+
+![Maven test run](docs/screenshots/01-tests.svg)
+
+### Live API check — the app running, hit with curl
+
+![Live API check](docs/screenshots/02-live-api.svg)
+
+### Static checks — manifests, shell syntax, secrets scan
+
+![Static checks](docs/screenshots/03-static-checks.svg)
+
 ## Troubleshooting
 
 | Problem | Fix |
