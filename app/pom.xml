@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Register App — a small Java web application for the Jenkins + ArgoCD GitOps pipeline.
      Built with only the JDK (embedded HttpServer) so it compiles anywhere with Java 17+.
-     Tests use JUnit 5. Author: Vinod G. -->
+     Tests use JUnit 6. Author: Vinod G. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -17,7 +17,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
-        <junit.version>5.11.4</junit.version>
+        <junit.version>6.1.3</junit.version>
     </properties>
 
     <dependencies>
@@ -34,16 +34,19 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.11.0</version>
+                <version>3.14.1</version>
             </plugin>
             <!-- Pinned so `mvn clean test` works on ANY Maven version, offline
                  or online: Maven 3.8.x defaults to clean-plugin 2.5 and
                  resources-plugin 2.6, which are not in a fresh local repo.
-                 3.2.0 / 3.3.1 are also Maven 3.9.x's defaults. -->
+                 Clean 3.5.0 is the current release (Nov 2026); resources
+                 stays at 3.3.1 because 3.5.0 needs plexus-utils 3.6.0 /
+                 sisu-plexus 0.9.0.M4, which are not in the pre-populated
+                 offline repository. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-clean-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>3.5.0</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -53,7 +56,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.0.0</version>
+                <version>3.5.6</version>
             </plugin>
             <plugin>
                 <groupId>org.sonarsource.scanner.maven</groupId>
@@ -64,6 +67,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.3.0</version>
+                <!-- 3.5.1 needs plexus-utils 4.0.3 / commons-codec 1.19.0 /
+                     commons-lang3 3.18.0, not in the pre-populated offline
+                     repository; 3.3.0 is the newest version that builds offline. -->
                 <configuration>
                     <archive>
                         <manifest>
