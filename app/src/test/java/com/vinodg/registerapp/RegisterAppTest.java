@@ -71,6 +71,37 @@ class RegisterAppTest {
         assertTrue(!user.getPasswordHash().equals("secret123"));
     }
 
+    @Test
+    void concurrentDuplicateRegistrationsOnlyOneWins() throws InterruptedException {
+        UserStore store = new UserStore();
+        int threads = 10;
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(threads);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger successes = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.List<Thread> workers = new java.util.ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            Thread t = new Thread(() -> {
+                ready.countDown();
+                try {
+                    go.await();
+                    store.register("Vinod", "same@example.com", "secret123");
+                    successes.incrementAndGet();
+                } catch (IllegalArgumentException | InterruptedException ignored) {
+                    // Expected for every loser: the email is already registered.
+                }
+            });
+            workers.add(t);
+            t.start();
+        }
+        ready.await();
+        go.countDown();
+        for (Thread t : workers) {
+            t.join();
+        }
+        assertEquals(1, successes.get());
+        assertEquals(1, store.count());
+    }
+
     /**
      * Starts the real HTTP server on an ephemeral port and stops it again.
      * The full HTTP round-trip (health, register, list users) is verified

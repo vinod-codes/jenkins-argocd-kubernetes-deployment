@@ -41,14 +41,16 @@ public final class UserStore {
                     "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
         }
         String cleanEmail = email.trim().toLowerCase();
-        if (emailIndex.containsKey(cleanEmail)) {
+        // Reserve the email atomically: a containsKey-then-put check lets two
+        // concurrent registrations with the same email both slip through.
+        // putIfAbsent makes exactly one of them win; the loser is rejected.
+        long id = sequence.incrementAndGet();
+        if (emailIndex.putIfAbsent(cleanEmail, id) != null) {
             throw new IllegalArgumentException("This email is already registered.");
         }
-        long id = sequence.incrementAndGet();
         User user = new User(id, name.trim(), cleanEmail,
                 sha256(password), Instant.now().toString());
         users.put(id, user);
-        emailIndex.put(cleanEmail, id);
         return user;
     }
 
