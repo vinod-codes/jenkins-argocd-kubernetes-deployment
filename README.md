@@ -4,7 +4,7 @@
 ![Maven 3.9](https://img.shields.io/badge/Maven-3.9-C71A36?logo=apachemaven&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
 ![ArgoCD 3.6](https://img.shields.io/badge/ArgoCD-3.6-EF7B4D?logo=argo&logoColor=white)
-![Jenkins LTS](https://img.shields.io/badge/Jenkins-2.580-D24939?logo=jenkins&logoColor=white)
+![Jenkins LTS](https://img.shields.io/badge/Jenkins-2.580.3-D24939?logo=jenkins&logoColor=white)
 ![SonarQube 26.11](https://img.shields.io/badge/SonarQube-26.11-4E9BCD?logo=sonarqube&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/Deployment-not%20yet%20deployed-lightgrey)
@@ -81,12 +81,12 @@ are unsafe. The fixes:
 | kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
 | ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.3 as of Nov 2026) |
 | SonarQube 9.9.0 | SonarQube Community Build 26.11.0.134175 (Nov 2026; needs a full JDK 21+) |
-| Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.2 needs Java 21 or 25; Java 17 unsupported since 2.555.1) |
+| Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.3 needs Java 21 or 25; Java 17 unsupported since 2.555.1) |
 | IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
 | GitHub **password** for repo access | GitHub personal access token (passwords no longer work) |
 | SonarQube DB password written in the guide | Read from `SONAR_DB_PASSWORD`, never stored in a file |
 | 3 x t2.small nodes | 2 x t3.small nodes (cheaper, enough for the demo) |
-| No probes or resource requests in manifests | Readiness + liveness probes, requests and limits, non-root containers |
+| No probes or resource requests in manifests | Readiness + liveness + startup probes, requests and limits, non-root containers |
 | GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
 | The guide's sample app is no longer available | The register app is implemented in `app/` in this repo |
 
@@ -110,7 +110,7 @@ are unsafe. The fixes:
 ├── Jenkinsfile.cd              # CD pipeline: update image tag in Git, ArgoCD syncs it
 ├── sonar-project.properties    # SonarQube project settings
 ├── app/
-│   ├── pom.xml                 # Maven build (Java 17, JUnit 5)
+│   ├── pom.xml                 # Maven build (Java 17, JUnit 6)
 │   ├── Dockerfile              # Multi-stage build, non-root, /health healthcheck
 │   └── src/
 │       ├── main/java/com/vinodg/registerapp/   # RegisterApp, UserStore, User
@@ -248,14 +248,24 @@ cd app
 mvn clean test
 ```
 
-Expected: 8 tests, 0 failures — validation rules (blank name, bad email,
-short password, duplicate email), password hashing, JSON output, and server
-startup. In this sandbox Maven runs offline against a pre-populated local
-repository (`-o -Dmaven.repo.local=~/workspace/.m2`) because the sandbox
+The build needs a full JDK, not just a JRE: point `JAVA_HOME` at a JDK 21
+install before running Maven (e.g. `export JAVA_HOME=/path/to/jdk-21`).
+With only a JRE on the `PATH` the build fails with
+`release version 17 not supported`, because there is no compiler for Maven
+to use — that is an environment problem, not a project problem.
+
+Expected: 9 tests, 0 failures — validation rules (blank name, bad email,
+short password, duplicate email), password hashing, JSON output, server
+startup, and concurrent duplicate registration (exactly one of 10 threads
+registering the same email wins). In this sandbox Maven runs offline against a pre-populated local
+repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
 developer machine with normal network access, plain `mvn clean test` works.
+(Use `$HOME/...`, not `~/...`: bash does not expand `~` after `=` in a
+command argument, so the `~/...` form silently falls back to an empty
+default repository and the build fails.)
 
-Live end-to-end check (run 27 Nov 2026, app built and run locally, hit with
+Live end-to-end check (run 30 Nov 2026, app built and run locally, hit with
 curl — all passed):
 
 ```text
@@ -287,10 +297,12 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 27 Nov 2026 — the app, Maven
+Real output from running the project locally on 30 Nov 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
+(The live API check ran on port 8081: port 8080 was held by the sibling
+gitops-demo app's own local run at the time.)
 
-### Unit tests — 8/8 pass
+### Unit tests — 9/9 pass
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
