@@ -1,6 +1,6 @@
 # Register App Deployment.
 #
-# Includes a namespace, readiness + liveness probes on /health, resource
+# Includes a namespace, readiness + liveness + startup probes on /health, resource
 # requests and limits, a rolling-update strategy, imagePullPolicy, and a
 # non-root security context.
 #   - The image tag is updated by the Jenkins CD pipeline (Jenkinsfile.cd).
@@ -54,6 +54,15 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+          # Startup probe: the liveness probe must not kill a pod whose JVM
+          # is still warming up. Liveness/readiness only start once this
+          # probe succeeds, with up to 300s (30 x 10s) of startup grace.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
           resources:
             requests:
               memory: "128Mi"
