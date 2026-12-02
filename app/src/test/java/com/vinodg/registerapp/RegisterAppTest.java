@@ -102,6 +102,17 @@ class RegisterAppTest {
         assertEquals(1, store.count());
     }
 
+    @Test
+    void portParsingFallsBackToDefault() {
+        assertEquals(8080, RegisterApp.parsePort(null));
+        assertEquals(8080, RegisterApp.parsePort("   "));
+        assertEquals(8080, RegisterApp.parsePort("not-a-port"));
+        assertEquals(8080, RegisterApp.parsePort("0"));
+        assertEquals(8080, RegisterApp.parsePort("70000"));
+        assertEquals(8081, RegisterApp.parsePort("8081"));
+        assertEquals(8081, RegisterApp.parsePort(" 8081 "));
+    }
+
     /**
      * Starts the real HTTP server on an ephemeral port and stops it again.
      * The full HTTP round-trip (health, register, list users) is verified

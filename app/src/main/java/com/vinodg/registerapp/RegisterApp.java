@@ -31,15 +31,34 @@ public final class RegisterApp {
     private final UserStore store = new UserStore();
 
     public static void main(String[] args) throws IOException {
-        int port = DEFAULT_PORT;
-        String portEnv = System.getenv("PORT");
-        if (portEnv != null && !portEnv.isBlank()) {
-            port = Integer.parseInt(portEnv);
-        }
         RegisterApp app = new RegisterApp();
+        int port = parsePort(System.getenv("PORT"));
         HttpServer server = app.createServer(port);
         server.start();
         System.out.println("Register App listening on port " + port);
+    }
+
+    /**
+     * Parses the PORT environment variable. A missing, blank, non-numeric or
+     * out-of-range value falls back to the default port with a warning on
+     * stderr, instead of crashing startup with NumberFormatException — the
+     * deployment manifest sets PORT, so a typo there must not kill the pod.
+     */
+    static int parsePort(String portEnv) {
+        if (portEnv == null || portEnv.isBlank()) {
+            return DEFAULT_PORT;
+        }
+        try {
+            int port = Integer.parseInt(portEnv.trim());
+            if (port < 1 || port > 65535) {
+                throw new NumberFormatException("port out of range: " + portEnv);
+            }
+            return port;
+        } catch (NumberFormatException e) {
+            System.err.println("Warning: invalid PORT '" + portEnv
+                    + "', using default port " + DEFAULT_PORT);
+            return DEFAULT_PORT;
+        }
     }
 
     HttpServer createServer(int port) throws IOException {
