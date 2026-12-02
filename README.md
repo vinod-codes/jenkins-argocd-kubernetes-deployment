@@ -79,7 +79,7 @@ are unsafe. The fixes:
 | Reference guide (2023) | This project |
 |---|---|
 | kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
-| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.3 as of Nov 2026) |
+| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.4 as of Dec 2026) |
 | SonarQube 9.9.0 | SonarQube Community Build 26.11.0.134175 (Nov 2026; needs a full JDK 21+) |
 | Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.3 needs Java 21 or 25; Java 17 unsupported since 2.555.1) |
 | IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
@@ -248,16 +248,17 @@ cd app
 mvn clean test
 ```
 
-The build needs a full JDK, not just a JRE: point `JAVA_HOME` at a JDK 21
-install before running Maven (e.g. `export JAVA_HOME=/path/to/jdk-21`).
+The build needs a full JDK, not just a JRE: point `JAVA_HOME` at a JDK 17+
+install before running Maven (e.g. `export JAVA_HOME=/path/to/jdk-17`).
 With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 9 tests, 0 failures — validation rules (blank name, bad email,
+Expected: 10 tests, 0 failures — validation rules (blank name, bad email,
 short password, duplicate email), password hashing, JSON output, server
-startup, and concurrent duplicate registration (exactly one of 10 threads
-registering the same email wins). In this sandbox Maven runs offline against a pre-populated local
+startup, concurrent duplicate registration (exactly one of 10 threads
+registering the same email wins), and PORT parsing (invalid, blank and
+out-of-range values fall back to 8080). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
 developer machine with normal network access, plain `mvn clean test` works.
@@ -265,7 +266,7 @@ developer machine with normal network access, plain `mvn clean test` works.
 command argument, so the `~/...` form silently falls back to an empty
 default repository and the build fails.)
 
-Live end-to-end check (run 30 Nov 2026, app built and run locally, hit with
+Live end-to-end check (run 2 Dec 2026, app built and run locally, hit with
 curl — all passed):
 
 ```text
@@ -297,12 +298,12 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 30 Nov 2026 — the app, Maven
+Real output from running the project locally on 2 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
 (The live API check ran on port 8081: port 8080 was held by the sibling
 gitops-demo app's own local run at the time.)
 
-### Unit tests — 9/9 pass
+### Unit tests — 10/10 pass
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
