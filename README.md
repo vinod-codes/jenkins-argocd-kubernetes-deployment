@@ -5,7 +5,7 @@
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
 ![ArgoCD 3.6](https://img.shields.io/badge/ArgoCD-3.6-EF7B4D?logo=argo&logoColor=white)
 ![Jenkins LTS](https://img.shields.io/badge/Jenkins-2.580.3-D24939?logo=jenkins&logoColor=white)
-![SonarQube 26.11](https://img.shields.io/badge/SonarQube-26.11-4E9BCD?logo=sonarqube&logoColor=white)
+![SonarQube 26.12](https://img.shields.io/badge/SonarQube-26.12-4E9BCD?logo=sonarqube&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/Deployment-not%20yet%20deployed-lightgrey)
 
@@ -80,7 +80,7 @@ are unsafe. The fixes:
 |---|---|
 | kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
 | ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.4 as of Dec 2026) |
-| SonarQube 9.9.0 | SonarQube Community Build 26.11.0.134175 (Nov 2026; needs a full JDK 21+) |
+| SonarQube 9.9.0 | SonarQube Community Build 26.12.0.136340 (Dec 2026; needs a full JDK 21+) |
 | Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.3 needs Java 21 or 25; Java 17 unsupported since 2.555.1). The 2.580 LTS line is supported until around 23 Dec 2026, when the next LTS baseline takes over — check for the new LTS before a fresh install. |
 | IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
 | GitHub **password** for repo access | GitHub personal access token (passwords no longer work) |
