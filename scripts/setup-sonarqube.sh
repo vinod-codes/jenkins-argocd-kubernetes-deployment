@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets up SonarQube on Ubuntu 24.04 with PostgreSQL.
 # Based on the reference guide (DevOps-Project-16), updated:
-#   - SonarQube Community Build 26.11.0.134175 (Nov 2026) instead of
+#   - SonarQube Community Build 26.12.0.136340 (Dec 2026) instead of
 #     9.9.0.65466. Check https://www.sonarsource.com/products/sonarqube/downloads/
 #     for a newer release before a fresh install and update SONAR_VERSION below.
 #   - SonarQube 26.x needs a full JDK 21 or 25 to run — Java 17 no longer
@@ -12,7 +12,7 @@
 # Run on the SonarQube EC2 instance (t3.medium or larger) as a user with sudo.
 set -euo pipefail
 
-SONAR_VERSION="${SONAR_VERSION:-26.11.0.134175}"
+SONAR_VERSION="${SONAR_VERSION:-26.12.0.136340}"
 SONAR_DB_PASSWORD="${SONAR_DB_PASSWORD:?Set SONAR_DB_PASSWORD before running this script.}"
 
 echo "=== PostgreSQL ==="
