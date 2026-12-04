@@ -64,7 +64,8 @@
             <plugin>
                 <groupId>org.sonarsource.scanner.maven</groupId>
                 <artifactId>sonar-maven-plugin</artifactId>
-                <version>4.0.0.4121</version>
+                <!-- 5.9.0.7382 is the current stable release (Nov 2026). -->
+                <version>5.9.0.7382</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
