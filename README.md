@@ -266,7 +266,7 @@ developer machine with normal network access, plain `mvn clean test` works.
 command argument, so the `~/...` form silently falls back to an empty
 default repository and the build fails.)
 
-Live end-to-end check (run 5 Dec 2026, app built and run locally, hit with
+Live end-to-end check (run 6 Dec 2026, app built and run locally, hit with
 curl — all passed):
 
 ```text
@@ -298,10 +298,9 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 5 Dec 2026 — the app, Maven
+Real output from running the project locally on 6 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
-(The live API check ran on port 8081: port 8080 was held by the sibling
-gitops-demo app's own local run at the time.)
+(The live API check ran on the default port 8080.)
 
 ### Unit tests — 10/10 pass
 
