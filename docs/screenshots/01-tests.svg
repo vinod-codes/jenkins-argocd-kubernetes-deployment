@@ -15,11 +15,11 @@
 <text x="22" y="185" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] --- maven-compiler-plugin:3.14.1:compile (default-compile) @ register-app ---</text>
 <text x="22" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] --- maven-surefire-plugin:3.6.1:test (default-test) @ register-app ---</text>
 <text x="22" y="227" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Running com.vinodg.registerapp.RegisterAppTest</text>
-<text x="22" y="248" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.420 s -- in</text>
+<text x="22" y="248" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.701 s -- in</text>
 <text x="22" y="269" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">  com.vinodg.registerapp.RegisterAppTest</text>
 <text x="22" y="290" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Results:</text>
 <text x="22" y="311" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0</text>
 <text x="22" y="332" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] BUILD SUCCESS</text>
-<text x="22" y="353" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Total time:  7.712 s</text>
-<text x="22" y="374" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Finished at: 2026-12-06T04:45:50Z</text>
+<text x="22" y="353" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Total time:  10.303 s</text>
+<text x="22" y="374" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[INFO] Finished at: 2026-12-07T04:52:20Z</text>
 </svg>
