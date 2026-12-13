@@ -13,7 +13,7 @@
 // Required Jenkins plugins: Pipeline, Git, SonarQube Scanner, Docker Pipeline,
 // Workspace Cleanup, Credentials Binding.
 // Required tools in Manage Jenkins -> Tools: Maven3 (name "Maven3"), JDK 21
-// (name "Java21"). Jenkins LTS 2.580.2+ needs Java 21 or 25.
+// (name "Java21"). Jenkins LTS 2.580.3+ needs Java 21 or 25.
 pipeline {
     agent { label 'Jenkins-Agent' }
 
@@ -60,7 +60,11 @@ pipeline {
             steps {
                 dir("${APP_DIR}") {
                     withSonarQubeEnv('sonarqube-server') {
-                        sh 'mvn -B verify sonar:sonar'
+                        // No `verify` here: the Build & Test stage already
+                        // compiled the code and produced the Surefire
+                        // reports Sonar reads, so re-running the whole
+                        // lifecycle would only run every test twice.
+                        sh 'mvn -B sonar:sonar'
                     }
                 }
             }
@@ -68,7 +72,11 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
-                waitForQualityGate abortPipeline: true
+                // Without a timeout this stage waits forever if the
+                // SonarQube webhook never arrives.
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
             }
         }
 

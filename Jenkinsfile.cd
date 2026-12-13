@@ -61,11 +61,21 @@ pipeline {
                       echo "IMAGE_TAG parameter is empty. Aborting."
                       exit 1
                     fi
+                    # The tag goes into a sed replacement: only allow the
+                    # characters a Docker tag may contain, so a stray
+                    # "|" or "&" can never corrupt the manifest.
+                    case "${IMAGE_TAG}" in
+                      *[!A-Za-z0-9_.-]*)
+                        echo "IMAGE_TAG '${IMAGE_TAG}' contains characters a Docker tag cannot contain. Aborting."
+                        exit 1
+                        ;;
+                    esac
                     echo "--- Before ---"
                     grep 'image:' k8s/deployment.yaml
                     sed -i "s|image: ${DOCKERHUB_REPO}:.*|image: ${DOCKERHUB_REPO}:${IMAGE_TAG}|" k8s/deployment.yaml
                     echo "--- After ---"
                     grep 'image:' k8s/deployment.yaml
+                    grep -q "image: ${DOCKERHUB_REPO}:${IMAGE_TAG}" k8s/deployment.yaml
                 '''
             }
         }
