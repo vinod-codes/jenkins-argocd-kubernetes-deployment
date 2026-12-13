@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Sets up Jenkins (master + agent) on Ubuntu 24.04.
 # Based on the reference guide (DevOps-Project-16), updated for current versions:
-#   - Jenkins installed from the debian-stable repo (the 2023 key/repo lines
-#     in the guide are outdated).
-#   - Java 21: Jenkins LTS 2.580.2 and later need Java 21 or 25 — Java 17
+#   - Jenkins installed from the debian-stable repo with the current
+#     jenkins.io-2026.key signing key (the 2023 key in the guide no
+#     longer signs the packages).
+#   - Java 21: Jenkins LTS 2.580.3 and later need Java 21 or 25 — Java 17
 #     has not worked since 2.555.1. (The guide used openjdk-17-jre; the JDK
 #     is needed for Maven builds.)
 #   - GitHub access uses a personal access token (PAT), never a password.
@@ -17,10 +18,13 @@ sudo hostnamectl set-hostname Jenkins-Master || true
 
 sudo apt install -y openjdk-21-jdk git curl
 
-# Jenkins LTS (stable) repository
-curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key \
-  | sudo tee /usr/share/keyrings/jenkins-keyring.asc > /dev/null
-echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" \
+# Jenkins LTS (stable) repository. The signing key rotates:
+# jenkins.io-2026.key is current; the old 2023 key fails apt update
+# with NO_PUBKEY.
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key \
+  | sudo tee /etc/apt/keyrings/jenkins-keyring.asc > /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" \
   | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 sudo apt update
 sudo apt install -y jenkins
