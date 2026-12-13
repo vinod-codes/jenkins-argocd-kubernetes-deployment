@@ -42,16 +42,16 @@ deployed to Amazon EKS — where ArgoCD keeps the cluster in sync with Git.
 
 ```mermaid
 flowchart LR
-    Dev[Developer] -->|git push| GH[(GitHub)]
-    GH -->|webhook / Poll SCM| CI[Jenkins CI<br/>register-app-ci]
-    CI -->|mvn test| Tests[Unit Tests]
-    CI -->|scan| SQ[SonarQube]
-    CI -->|docker build + push| DH[(Docker Hub)]
-    CI -->|trigger| CD[Jenkins CD<br/>GitOps-register-app-cd]
+    Dev["Developer"] -->|"git push"| GH[("GitHub")]
+    GH -->|"webhook / Poll SCM"| CI["Jenkins CI<br/>register-app-ci"]
+    CI -->|"mvn test"| Tests["Unit Tests"]
+    CI -->|"scan"| SQ["SonarQube"]
+    CI -->|"docker build + push"| DH[("Docker Hub")]
+    CI -->|"trigger"| CD["Jenkins CD<br/>GitOps-register-app-cd"]
     CD -->|"update image tag [skip ci]"| GH
-    GH -->|watch| ARGO[ArgoCD]
-    ARGO -->|sync| EKS[(Amazon EKS)]
-    EKS -->|LoadBalancer| User[Users]
+    GH -->|"watch"| ARGO["ArgoCD"]
+    ARGO -->|"sync"| EKS[("Amazon EKS")]
+    EKS -->|"LoadBalancer"| User["Users"]
 ```
 
 ## How it works
@@ -79,14 +79,14 @@ are unsafe. The fixes:
 | Reference guide (2023) | This project |
 |---|---|
 | kubectl 1.27.1 pinned | kubectl installed from the official stable channel |
-| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.4 as of Dec 2026) |
+| ArgoCD CLI v2.4.7 pinned | ArgoCD CLI from the latest GitHub release (v3.6.6 as of 10 Dec 2026; there is no 3.6.5 — its release build failed) |
 | SonarQube 9.9.0 | SonarQube Community Build 26.12.0.136340 (Dec 2026; needs a full JDK 21+) |
 | Jenkins on Java 17 | Jenkins on Java 21 (LTS 2.580.3 needs Java 21 or 25; Java 17 unsupported since 2.555.1). The 2.580 LTS line is supported until the next LTS baseline ships (expected 6 Jan 2027 — no LTS release is planned for December 2026) — check for the new LTS before a fresh install. |
 | IAM role with **AdministratorAccess** | Scoped policy in `iam/eksctl-policy.json` — no AdministratorAccess |
 | GitHub **password** for repo access | GitHub personal access token (passwords no longer work) |
 | SonarQube DB password written in the guide | Read from `SONAR_DB_PASSWORD`, never stored in a file |
 | 3 x t2.small nodes | 2 x t3.small nodes (cheaper, enough for the demo) |
-| No probes or resource requests in manifests | Readiness + liveness + startup probes, requests and limits, non-root containers |
+| No probes or resource requests in manifests | Readiness + liveness + startup probes, requests and limits, non-root containers with a read-only root filesystem, dropped capabilities and no privilege escalation |
 | GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
 | The guide's sample app is no longer available | The register app is implemented in `app/` in this repo |
 
@@ -254,11 +254,15 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 10 tests, 0 failures — validation rules (blank name, bad email,
-short password, duplicate email), password hashing, JSON output, server
+Expected: 14 tests, 0 failures — validation rules (blank name, bad email,
+short password, duplicate email), salted PBKDF2 password hashing
+(verify + per-user salt), JSON output including control-character
+escaping, malformed form data, the 16 KB request-body cap, server
 startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
-out-of-range values fall back to 8080). In this sandbox Maven runs offline against a pre-populated local
+out-of-range values fall back to 8080). The last verified run (8 Dec
+2026, screenshots below) had 10 tests; the four hardening tests above
+were added on 13 Dec 2026 and are pending their first run. In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
 developer machine with normal network access, plain `mvn clean test` works.
