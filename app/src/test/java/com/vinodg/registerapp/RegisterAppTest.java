@@ -67,8 +67,46 @@ class RegisterAppTest {
         UserStore store = new UserStore();
         User user = store.register("Vinod", "a@example.com", "secret123");
         assertNotNull(user.getPasswordHash());
-        assertEquals(64, user.getPasswordHash().length());
+        assertTrue(user.getPasswordHash().startsWith("pbkdf2-sha256$"));
         assertTrue(!user.getPasswordHash().equals("secret123"));
+        assertTrue(UserStore.verifyPassword("secret123", user.getPasswordHash()));
+        assertTrue(!UserStore.verifyPassword("wrong-password", user.getPasswordHash()));
+    }
+
+    @Test
+    void samePasswordHashesDifferPerUser() {
+        UserStore store = new UserStore();
+        User first = store.register("Vinod", "a@example.com", "secret123");
+        User second = store.register("Other", "b@example.com", "secret123");
+        // Per-password random salt: identical passwords must not produce
+        // identical stored hashes.
+        assertTrue(!first.getPasswordHash().equals(second.getPasswordHash()));
+    }
+
+    @Test
+    void userJsonEscapesControlCharacters() {
+        UserStore store = new UserStore();
+        User user = store.register("A\nB\t\"C\"", "a@example.com", "secret123");
+        String json = user.toJson();
+        assertTrue(json.contains("A\\nB\\t\\\"C\\\""));
+        assertTrue(!json.contains("A\nB"));
+    }
+
+    @Test
+    void parseFormRejectsMalformedEscapes() {
+        assertEquals("Vinod G", RegisterApp.parseForm("name=Vinod+G&email=a%40example.com").get("name"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RegisterApp.parseForm("name=%ZZ"));
+    }
+
+    @Test
+    void readBodyCapsOversizedBodies() throws IOException {
+        byte[] small = RegisterApp.readBody(
+                new java.io.ByteArrayInputStream("name=Vinod".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertNotNull(small);
+        byte[] huge = new byte[RegisterApp.MAX_BODY_BYTES + 100];
+        java.util.Arrays.fill(huge, (byte) 'x');
+        assertEquals(null, RegisterApp.readBody(new java.io.ByteArrayInputStream(huge)));
     }
 
     @Test
