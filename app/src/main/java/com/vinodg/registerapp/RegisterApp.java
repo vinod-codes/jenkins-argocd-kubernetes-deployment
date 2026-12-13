@@ -28,12 +28,22 @@ public final class RegisterApp {
 
     static final int DEFAULT_PORT = 8080;
 
+    /**
+     * Largest registration body accepted. A real form post is a few
+     * hundred bytes; anything bigger is rejected with 413 instead of
+     * being read into memory without limit.
+     */
+    static final int MAX_BODY_BYTES = 16 * 1024;
+
     private final UserStore store = new UserStore();
 
     public static void main(String[] args) throws IOException {
         RegisterApp app = new RegisterApp();
         int port = parsePort(System.getenv("PORT"));
         HttpServer server = app.createServer(port);
+        // Stop accepting requests and drain briefly on SIGTERM (the
+        // signal Kubernetes sends) instead of dying mid-request.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(2)));
         server.start();
         System.out.println("Register App listening on port " + port);
     }
@@ -92,6 +102,7 @@ public final class RegisterApp {
             }
             byte[] page = in.readAllBytes();
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.sendResponseHeaders(200, page.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(page);
@@ -104,6 +115,12 @@ public final class RegisterApp {
             send(exchange, 405, "text/plain", "Method not allowed");
             return;
         }
+        // HttpServer contexts match by prefix, so /healthcheck would
+        // land here too; only the exact path is the health endpoint.
+        if (!"/health".equals(exchange.getRequestURI().getPath())) {
+            send(exchange, 404, "text/plain", "Not found");
+            return;
+        }
         send(exchange, 200, "application/json",
                 "{\"status\":\"ok\",\"service\":\"register-app\"}");
     }
@@ -113,9 +130,18 @@ public final class RegisterApp {
             send(exchange, 405, "text/plain", "Method not allowed");
             return;
         }
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        Map<String, String> form = parseForm(body);
+        if (!"/register".equals(exchange.getRequestURI().getPath())) {
+            send(exchange, 404, "text/plain", "Not found");
+            return;
+        }
+        byte[] bodyBytes = readBody(exchange.getRequestBody());
+        if (bodyBytes == null) {
+            send(exchange, 413, "application/json",
+                    "{\"error\":\"Request body too large.\"}");
+            return;
+        }
         try {
+            Map<String, String> form = parseForm(new String(bodyBytes, StandardCharsets.UTF_8));
             User user = store.register(
                     form.get("name"), form.get("email"), form.get("password"));
             send(exchange, 201, "application/json", user.toJson());
@@ -123,6 +149,16 @@ public final class RegisterApp {
             send(exchange, 400, "application/json",
                     "{\"error\":\"" + User.escape(e.getMessage()) + "\"}");
         }
+    }
+
+    /**
+     * Reads at most {@link #MAX_BODY_BYTES} bytes. Returns null when the
+     * body is larger, so the caller can answer 413 without ever holding
+     * an unbounded body in memory.
+     */
+    static byte[] readBody(InputStream in) throws IOException {
+        byte[] bytes = in.readNBytes(MAX_BODY_BYTES + 1);
+        return bytes.length > MAX_BODY_BYTES ? null : bytes;
     }
 
     private void handleUsers(HttpExchange exchange) throws IOException {
@@ -145,6 +181,10 @@ public final class RegisterApp {
             send(exchange, 200, "application/json", json.toString());
             return;
         }
+        if (!path.startsWith("/users/")) {
+            send(exchange, 404, "application/json", "{\"error\":\"Not found.\"}");
+            return;
+        }
         String idPart = path.substring("/users/".length());
         try {
             long id = Long.parseLong(idPart);
@@ -159,7 +199,7 @@ public final class RegisterApp {
         }
     }
 
-    private static Map<String, String> parseForm(String body) {
+    static Map<String, String> parseForm(String body) {
         Map<String, String> form = new HashMap<>();
         if (body == null || body.isBlank()) {
             return form;
@@ -167,9 +207,15 @@ public final class RegisterApp {
         for (String pair : body.split("&")) {
             int equals = pair.indexOf('=');
             if (equals > 0) {
-                String key = URLDecoder.decode(pair.substring(0, equals), StandardCharsets.UTF_8);
-                String value = URLDecoder.decode(pair.substring(equals + 1), StandardCharsets.UTF_8);
-                form.put(key, value);
+                try {
+                    String key = URLDecoder.decode(pair.substring(0, equals), StandardCharsets.UTF_8);
+                    String value = URLDecoder.decode(pair.substring(equals + 1), StandardCharsets.UTF_8);
+                    form.put(key, value);
+                } catch (IllegalArgumentException e) {
+                    // URLDecoder rejects malformed % escapes; report a
+                    // clean 400 instead of letting the handler die.
+                    throw new IllegalArgumentException("Malformed form data.");
+                }
             }
         }
         return form;
@@ -179,6 +225,10 @@ public final class RegisterApp {
             throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType + "; charset=UTF-8");
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        if ("application/json".equals(contentType)) {
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        }
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
