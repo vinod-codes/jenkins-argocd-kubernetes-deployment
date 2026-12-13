@@ -36,9 +36,23 @@ spec:
         - name: register-app
           image: vinodg/register-app:1.0.0
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 10001
+            # The jar is immutable at runtime; only /tmp (mounted
+            # below) stays writable for the JVM temp directory. The
+            # image creates appuser with UID 10001 to match.
+            readOnlyRootFilesystem: true
           ports:
             - containerPort: 8080
               name: http
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           env:
             - name: PORT
               value: "8080"
@@ -70,3 +84,6 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "500m"
+      volumes:
+        - name: tmp
+          emptyDir: {}
