@@ -103,6 +103,17 @@ public final class RegisterApp {
             byte[] page = in.readAllBytes();
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
+            exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+            // The page carries one inline <style> and one inline
+            // <script> (the fetch-based form submit), so style/script
+            // need 'unsafe-inline' and the fetch needs connect-src
+            // 'self'. Everything else stays denied: no framing, no
+            // outside resources, no form posts anywhere but here.
+            exchange.getResponseHeaders().set("Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; "
+                            + "script-src 'unsafe-inline'; connect-src 'self'; "
+                            + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
             exchange.sendResponseHeaders(200, page.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(page);
@@ -147,6 +158,11 @@ public final class RegisterApp {
             send(exchange, 201, "application/json", user.toJson());
         } catch (IllegalArgumentException e) {
             send(exchange, 400, "application/json",
+                    "{\"error\":\"" + User.escape(e.getMessage()) + "\"}");
+        } catch (IllegalStateException e) {
+            // The in-memory store is at its cap: a server-side limit,
+            // not a bad request, so 503 rather than 400.
+            send(exchange, 503, "application/json",
                     "{\"error\":\"" + User.escape(e.getMessage()) + "\"}");
         }
     }
@@ -226,6 +242,8 @@ public final class RegisterApp {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType + "; charset=UTF-8");
         exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
+        exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
         if ("application/json".equals(contentType)) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
         }
