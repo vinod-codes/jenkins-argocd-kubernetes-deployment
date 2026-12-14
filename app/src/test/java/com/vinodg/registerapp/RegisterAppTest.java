@@ -151,6 +151,44 @@ class RegisterAppTest {
         assertEquals(8081, RegisterApp.parsePort(" 8081 "));
     }
 
+    @Test
+    void registerRejectsOverlongNameAndPassword() {
+        UserStore store = new UserStore();
+        String longName = "x".repeat(UserStore.MAX_NAME_LENGTH + 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register(longName, "a@example.com", "secret123"));
+        String longPassword = "x".repeat(UserStore.MAX_PASSWORD_LENGTH + 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod G", "a@example.com", longPassword));
+        String longEmail = "x".repeat(250) + "@example.com";
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod G", longEmail, "secret123"));
+        assertEquals(0, store.count());
+    }
+
+    @Test
+    void registerRefusesBeyondStoreCap() {
+        UserStore store = new UserStore(2);
+        store.register("One", "one@example.com", "secret123");
+        store.register("Two", "two@example.com", "secret123");
+        assertThrows(IllegalStateException.class,
+                () -> store.register("Three", "three@example.com", "secret123"));
+        assertEquals(2, store.count());
+    }
+
+    @Test
+    void listReturnsUsersInRegistrationOrder() {
+        UserStore store = new UserStore();
+        store.register("First", "first@example.com", "secret123");
+        store.register("Second", "second@example.com", "secret123");
+        store.register("Third", "third@example.com", "secret123");
+        java.util.List<User> users = store.list();
+        assertEquals(3, users.size());
+        assertEquals("first@example.com", users.get(0).getEmail());
+        assertEquals("second@example.com", users.get(1).getEmail());
+        assertEquals("third@example.com", users.get(2).getEmail());
+    }
+
     /**
      * Starts the real HTTP server on an ephemeral port and stops it again.
      * The full HTTP round-trip (health, register, list users) is verified
