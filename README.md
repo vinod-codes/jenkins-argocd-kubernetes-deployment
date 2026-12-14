@@ -87,8 +87,10 @@ are unsafe. The fixes:
 | SonarQube DB password written in the guide | Read from `SONAR_DB_PASSWORD`, never stored in a file |
 | 3 x t2.small nodes | 2 x t3.small nodes (cheaper, enough for the demo) |
 | No probes or resource requests in manifests | Readiness + liveness + startup probes, requests and limits, non-root containers with a read-only root filesystem, dropped capabilities and no privilege escalation |
+| Both pods evicted at once during a node drain; pods reachable on any port | PodDisruptionBudget keeps one pod serving through voluntary disruptions; NetworkPolicy allows ingress on 8080 only and egress for DNS only (needs a policy-enforcing CNI) |
 | GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
 | The guide's sample app is no longer available | The register app is implemented in `app/` in this repo |
+| Sample app stores unbounded users and passwords of any length | In-memory store capped at 10,000 users (503 beyond), name/email/password length caps, salted PBKDF2 hashing, and hardening headers (`nosniff`, frame denial, `no-referrer`, a Content-Security-Policy on the form page) on every response |
 
 ## Prerequisites
 
@@ -119,7 +121,9 @@ are unsafe. The fixes:
 ├── k8s/
 │   ├── namespace.yaml          # register-app namespace
 │   ├── deployment.yaml         # 2 replicas, probes, resource limits
-│   └── service.yaml            # LoadBalancer service on port 8080
+│   ├── service.yaml            # LoadBalancer service on port 8080
+│   ├── pdb.yaml                # PodDisruptionBudget: keep 1 pod up during drains
+│   └── networkpolicy.yaml      # Ingress on 8080 only, egress for DNS only
 ├── argocd/
 │   └── application.yaml        # ArgoCD Application (automated sync; kept
 │                               # outside k8s/ so ArgoCD does not manage itself)
@@ -254,15 +258,15 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 14 tests, 0 failures — validation rules (blank name, bad email,
-short password, duplicate email), salted PBKDF2 password hashing
-(verify + per-user salt), JSON output including control-character
-escaping, malformed form data, the 16 KB request-body cap, server
+Expected: 17 tests, 0 failures — validation rules (blank name, bad email,
+short password, duplicate email, overlong name/email/password), salted
+PBKDF2 password hashing (verify + per-user salt), JSON output including
+control-character escaping, malformed form data, the 16 KB request-body
+cap, the 10,000-user store cap, registration-order user listing, server
 startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
-out-of-range values fall back to 8080). The last verified run (8 Dec
-2026, screenshots below) had 10 tests; the four hardening tests above
-were added on 13 Dec 2026 and are pending their first run. In this sandbox Maven runs offline against a pre-populated local
+out-of-range values fall back to 8080). Verified 14 Dec 2026: 17 tests,
+0 failures (screenshots below). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
 developer machine with normal network access, plain `mvn clean test` works.
@@ -302,11 +306,11 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 8 Dec 2026 — the app, Maven
+Real output from running the project locally on 14 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
 (The live API check ran on the default port 8080.)
 
-### Unit tests — 10/10 pass
+### Unit tests — 17/17 pass
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
