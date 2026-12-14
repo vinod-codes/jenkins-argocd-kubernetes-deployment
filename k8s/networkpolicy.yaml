@@ -1,0 +1,43 @@
+# NetworkPolicy for the register app.
+#
+# The app is a self-contained web server: it serves HTTP on 8080 and
+# makes no outbound calls of its own. This policy matches that shape:
+#   - ingress: only port 8080 (the LoadBalancer Service forwards here;
+#     health probes come from the kubelet on the same port)
+#   - egress: DNS only, so the pod cannot be used to reach anything
+#     else in or outside the cluster if the app is ever compromised
+# Everything not listed is denied. Requires a CNI that enforces
+# NetworkPolicy (Calico, Cilium, cloud CNIs with policy support);
+# on a CNI without enforcement the object is accepted but inert.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: register-app
+  namespace: register-app
+  labels:
+    app: register-app
+spec:
+  podSelector:
+    matchLabels:
+      app: register-app
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    # DNS lookups (kube-dns/CoreDNS in kube-system).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP

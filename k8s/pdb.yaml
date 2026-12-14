@@ -1,0 +1,20 @@
+# PodDisruptionBudget for the register app.
+#
+# The Deployment runs 2 replicas with maxUnavailable: 0, which protects
+# rolling updates — but a voluntary disruption such as a node drain or
+# a cluster upgrade could still evict both pods at once. This budget
+# keeps at least one pod serving through voluntary disruptions.
+# (Involuntary disruptions — node failure, OOM kills — are not covered
+# by a PDB; replicas and probes handle those.)
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: register-app
+  namespace: register-app
+  labels:
+    app: register-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: register-app
