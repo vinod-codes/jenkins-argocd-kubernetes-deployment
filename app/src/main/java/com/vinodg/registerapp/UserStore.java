@@ -24,6 +24,19 @@ public final class UserStore {
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     private static final int MIN_PASSWORD_LENGTH = 8;
+    // Length caps: the request body is already capped at 16 KB, but
+    // hashing a near-16 KB password with 210k PBKDF2 iterations is
+    // needless CPU work an attacker can trigger at will. 128 chars is
+    // far beyond any real passphrase. Name and email caps keep stored
+    // records sane (254 is the maximum length of an email address).
+    static final int MAX_NAME_LENGTH = 100;
+    static final int MAX_EMAIL_LENGTH = 254;
+    static final int MAX_PASSWORD_LENGTH = 128;
+    // The store is in memory, so it must be bounded: without a cap a
+    // long-running pod would grow the maps until it runs out of
+    // memory. Registrations past the cap are refused (503) rather
+    // than evicting existing users.
+    static final int MAX_USERS = 10_000;
 
     // Password hashing: PBKDF2-HMAC-SHA256 with a per-password random
     // salt. A plain fast hash (the old unsalted SHA-256) lets an attacker
@@ -38,6 +51,16 @@ public final class UserStore {
     private final ConcurrentHashMap<Long, User> users = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> emailIndex = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong(0);
+    private final int maxUsers;
+
+    public UserStore() {
+        this(MAX_USERS);
+    }
+
+    /** Package-private so tests can exercise the cap without 10,000 hashes. */
+    UserStore(int maxUsers) {
+        this.maxUsers = maxUsers;
+    }
 
     /**
      * Registers a user. Returns the created user, or throws
@@ -47,12 +70,24 @@ public final class UserStore {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name is required.");
         }
-        if (email == null || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+        if (name.trim().length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Name must be at most " + MAX_NAME_LENGTH + " characters.");
+        }
+        if (email == null || email.trim().length() > MAX_EMAIL_LENGTH
+                || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
             throw new IllegalArgumentException("A valid email address is required.");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException(
                     "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+        }
+        if (password.length() > MAX_PASSWORD_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Password must be at most " + MAX_PASSWORD_LENGTH + " characters.");
+        }
+        if (users.size() >= maxUsers) {
+            throw new IllegalStateException("Registration is temporarily unavailable.");
         }
         String cleanEmail = email.trim().toLowerCase();
         // Reserve the email atomically: a containsKey-then-put check lets two
@@ -73,7 +108,12 @@ public final class UserStore {
     }
 
     public List<User> list() {
-        return new ArrayList<>(users.values());
+        // ConcurrentHashMap iteration order is unspecified, so sort by
+        // id: /users then returns users in registration order instead
+        // of an order that changes between calls.
+        List<User> result = new ArrayList<>(users.values());
+        result.sort(java.util.Comparator.comparingLong(User::getId));
+        return result;
     }
 
     public int count() {
