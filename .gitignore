@@ -6,3 +6,10 @@ target/
 .DS_Store
 .idea/
 *.iml
+
+# Secrets / environment (never commit real credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
