@@ -75,7 +75,10 @@ public final class UserStore {
                     "Name must be at most " + MAX_NAME_LENGTH + " characters.");
         }
         if (email == null || email.trim().length() > MAX_EMAIL_LENGTH
-                || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+                || !EMAIL_PATTERN.matcher(email.trim()).matches()
+                || email.trim().split("@")[0].startsWith(".")
+                || email.trim().split("@")[0].endsWith(".")
+                || email.trim().contains("..")) {
             throw new IllegalArgumentException("A valid email address is required.");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
