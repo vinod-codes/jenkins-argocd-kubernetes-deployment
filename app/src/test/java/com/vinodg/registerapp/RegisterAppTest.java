@@ -30,6 +30,16 @@ class RegisterAppTest {
     }
 
     @Test
+    void registerRejectsDotEdgeEmailLocalParts() {
+        UserStore store = new UserStore();
+        for (String bad : new String[] {".a@example.com", "a.@example.com", "a..b@example.com"}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> store.register("Vinod", bad, "secret123"));
+        }
+        assertEquals(0, store.count());
+    }
+
+    @Test
     void registerRejectsInvalidEmail() {
         UserStore store = new UserStore();
         assertThrows(IllegalArgumentException.class,
