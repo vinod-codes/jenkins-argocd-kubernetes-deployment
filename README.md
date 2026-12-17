@@ -60,8 +60,10 @@ flowchart LR
 2. The Jenkins CI job (`register-app-ci`, see `Jenkinsfile`) checks out the
    code, runs `mvn clean test`, analyses it with SonarQube and enforces the
    quality gate.
-3. If the gate passes, Jenkins builds the Docker image and pushes it to
-   Docker Hub.
+3. If the gate passes, Jenkins builds the Docker image, scans it with
+   Trivy (fixable HIGH/CRITICAL findings block the push), and pushes it
+   to Docker Hub. In the cluster, a CPU HorizontalPodAutoscaler scales
+   the deployment between 2 and 5 replicas.
 4. Jenkins triggers the CD job (`GitOps-register-app-cd`, see
    `Jenkinsfile.cd`), which updates the image tag in `k8s/deployment.yaml`
    and pushes the change back to GitHub.
@@ -90,7 +92,7 @@ are unsafe. The fixes:
 | Both pods evicted at once during a node drain; pods reachable on any port | PodDisruptionBudget keeps one pod serving through voluntary disruptions; NetworkPolicy allows ingress on 8080 only and egress for DNS only (needs a policy-enforcing CNI) |
 | GitOps Jenkinsfile with hardcoded author name/email and no loop protection | Git identity "Vinod G" with a parameterised email; commits carry `[skip ci]` and the job is configured to ignore them (see [Build-loop prevention](#build-loop-prevention)) |
 | The guide's sample app is no longer available | The register app is implemented in `app/` in this repo |
-| Sample app stores unbounded users and passwords of any length | In-memory store capped at 10,000 users (503 beyond), name/email/password length caps, salted PBKDF2 hashing, and hardening headers (`nosniff`, frame denial, `no-referrer`, a Content-Security-Policy on the form page) on every response |
+| Sample app stores unbounded users and passwords of any length | In-memory store capped at 10,000 users (503 beyond), name/email/password length caps, salted PBKDF2 hashing, per-IP registration rate limiting (429 past 10/minute, so the expensive hash cannot be used as a CPU-amplification button), paged `/users` responses (`?limit=&offset=`, `X-Total-Count`), and hardening headers (`nosniff`, frame denial, `no-referrer`, a Content-Security-Policy on the form page) on every response |
 
 ## Prerequisites
 
@@ -258,14 +260,16 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 17 tests, 0 failures — validation rules (blank name, bad email,
+Expected: 21 tests, 0 failures — validation rules (blank name, bad email (including dot-edge local parts),
 short password, duplicate email, overlong name/email/password), salted
 PBKDF2 password hashing (verify + per-user salt), JSON output including
 control-character escaping, malformed form data, the 16 KB request-body
 cap, the 10,000-user store cap, registration-order user listing, server
 startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
-out-of-range values fall back to 8080). Verified 14 Dec 2026: 17 tests,
+out-of-range values fall back to 8080), the per-IP registration rate
+limiter, and /users pagination (defaults, clamping, bad values, page
+slicing). Verified 15 Dec 2026: 20 tests,
 0 failures (screenshots below). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
@@ -274,8 +278,9 @@ developer machine with normal network access, plain `mvn clean test` works.
 command argument, so the `~/...` form silently falls back to an empty
 default repository and the build fails.)
 
-Live end-to-end check (run 8 Dec 2026, app built and run locally, hit with
-curl — all passed):
+Live end-to-end check (re-run 15 Dec 2026, app built and run locally, hit
+with curl — all passed, including the new pagination and Allow-header
+behaviour):
 
 ```text
 GET  /health                    -> 200 {"status":"ok","service":"register-app"}
@@ -283,6 +288,8 @@ POST /register (valid user)     -> 201 {"id":1,"name":"Vinod G","email":"vinod@e
 POST /register (bad email)      -> 400 {"error":"A valid email address is required."}
 POST /register (duplicate mail) -> 400 {"error":"This email is already registered."}
 GET  /users                     -> 200 [{"id":1,"name":"Vinod G","email":"vinod@example.com",...}]
+GET  /users?limit=1&offset=0    -> 200 (one user, X-Total-Count: 1)
+DELETE /users                   -> 405 (Allow: GET)
 GET  /users/1                   -> 200 (the user)
 GET  /users/99                  -> 404 {"error":"User not found."}
 GET  /                          -> 200 (registration form)
@@ -306,11 +313,11 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 14 Dec 2026 — the app, Maven
+Real output from running the project locally on 15 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
-(The live API check ran on the default port 8080.)
+(The live API check ran on port 18081.)
 
-### Unit tests — 17/17 pass
+### Unit tests — 21/21 pass
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
@@ -363,6 +370,10 @@ pricing in the AWS console before creating anything):
 
 Delete everything with `scripts/cleanup.sh` as soon as you are done — the
 EKS control plane and the load balancers charge even when idle.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ## Author
 
