@@ -124,6 +124,7 @@ are unsafe. The fixes:
 │   ├── namespace.yaml          # register-app namespace
 │   ├── deployment.yaml         # 2 replicas, probes, resource limits
 │   ├── service.yaml            # LoadBalancer service on port 8080
+│   ├── hpa.yaml                # CPU autoscaling, 2-5 replicas
 │   ├── pdb.yaml                # PodDisruptionBudget: keep 1 pod up during drains
 │   └── networkpolicy.yaml      # Ingress on 8080 only, egress for DNS only
 ├── argocd/
@@ -131,6 +132,9 @@ are unsafe. The fixes:
 │                               # outside k8s/ so ArgoCD does not manage itself)
 ├── iam/
 │   └── eksctl-policy.json      # Scoped IAM policy for eksctl (no AdministratorAccess)
+├── docs/screenshots/           # SVG transcripts of real local runs
+├── .gitignore
+├── LICENSE
 └── scripts/
     ├── setup-jenkins.sh        # Jenkins master + agent install
     ├── setup-sonarqube.sh      # SonarQube + PostgreSQL install
@@ -317,9 +321,14 @@ Real output from running the project locally on 15 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
 (The live API check ran on port 18081.)
 
-### Unit tests — 21/21 pass
+### Unit tests — 20/20 pass in this 15 Dec capture
 
 ![Maven test run](docs/screenshots/01-tests.svg)
+
+The suite has since grown to 21 tests (a dot-edge email local-part test
+was added after this capture; see [Testing](#testing)); the image above
+is the 15 December run, kept as-is until the screenshots are refreshed
+from a new local run.
 
 ### Live API check — the app running, hit with curl
 
