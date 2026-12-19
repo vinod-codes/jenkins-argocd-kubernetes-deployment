@@ -1,7 +1,8 @@
 // CI pipeline for the register app.
 //
 // Flow: checkout -> Maven build + unit tests -> SonarQube analysis + quality
-// gate -> Docker build -> push to Docker Hub -> trigger the CD pipeline
+// gate -> Docker build -> Trivy image scan (gate) -> push to Docker Hub ->
+// trigger the CD pipeline
 // (Jenkinsfile.cd), which updates the image tag in k8s/deployment.yaml and
 // lets ArgoCD sync it into the cluster.
 //
@@ -84,6 +85,24 @@ pipeline {
             steps {
                 dir("${APP_DIR}") {
                     sh "docker build -t ${params.DOCKERHUB_REPO}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        // Scan the built image before anything is pushed: fixable
+        // HIGH/CRITICAL findings fail the build (--ignore-unfixed
+        // keeps CVEs with no patch yet from blocking forever). The
+        // report is archived either way. Requires Trivy on the agent.
+        stage('Trivy Image Scan') {
+            steps {
+                script {
+                    def trivyStatus = sh(
+                        script: "trivy image ${params.DOCKERHUB_REPO}:${IMAGE_TAG} --scanners vuln,secret,misconfig --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL -f table -o trivy-image-report.txt",
+                        returnStatus: true)
+                    archiveArtifacts artifacts: 'trivy-image-report.txt', allowEmptyArchive: true
+                    if (trivyStatus != 0) {
+                        error 'Trivy image scan found fixable HIGH/CRITICAL issues; see trivy-image-report.txt'
+                    }
                 }
             }
         }
