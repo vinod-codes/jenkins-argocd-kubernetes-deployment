@@ -1,0 +1,32 @@
+# Horizontal Pod Autoscaler: scale on CPU. Registration hashing is
+# deliberately CPU-expensive (PBKDF2), so CPU is the right signal.
+# Utilization is measured against the container's CPU request. The
+# floor of 2 keeps the same availability as the static replica
+# count; the ceiling of 5 bounds cost on a demo cluster. Requires
+# metrics-server (or an equivalent metrics provider).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: register-app
+  namespace: register-app
+  labels:
+    app: register-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: register-app-deployment
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      # Wait five minutes before scaling down so a brief traffic dip
+      # does not flap the replica count.
+      stabilizationWindowSeconds: 300

@@ -27,6 +27,19 @@ spec:
       labels:
         app: register-app
     spec:
+      # The app never calls the Kubernetes API, so do not mount a
+      # service-account token into the pod.
+      automountServiceAccountToken: false
+      # Spread the two replicas across nodes when the cluster has
+      # more than one, so a single node loss cannot take both pods.
+      # ScheduleAnyway keeps single-node demo clusters schedulable.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: register-app
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
