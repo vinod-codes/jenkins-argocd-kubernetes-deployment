@@ -20,7 +20,8 @@ import java.util.Map;
  *   <li>GET  /          — registration form</li>
  *   <li>GET  /health    — {"status":"ok","service":"register-app"}</li>
  *   <li>POST /register  — form fields name, email, password</li>
- *   <li>GET  /users     — registered users (no passwords, ever)</li>
+ *   <li>GET  /users     — registered users, paged with ?limit=&amp;offset=
+ *       (no passwords, ever; total in the X-Total-Count header)</li>
  *   <li>GET  /users/{id} — one registered user</li>
  * </ul>
  */
@@ -35,7 +36,53 @@ public final class RegisterApp {
      */
     static final int MAX_BODY_BYTES = 16 * 1024;
 
+    /** Default /users page size and the largest page a caller may ask for. */
+    static final int DEFAULT_PAGE_LIMIT = 100;
+    static final int MAX_PAGE_LIMIT = 500;
+
     private final UserStore store = new UserStore();
+    private final RegistrationRateLimiter rateLimiter =
+            new RegistrationRateLimiter(10, 60_000);
+
+    /**
+     * Fixed-window per-address limiter for POST /register. Each
+     * registration costs a 210k-iteration PBKDF2 hash by design, so
+     * an unlimited endpoint is a CPU-amplification button for anyone
+     * who can reach it. Ten registrations a minute per address is
+     * far above human use. Windows are pruned opportunistically so
+     * the map cannot grow without bound.
+     */
+    static final class RegistrationRateLimiter {
+        private final int maxPerWindow;
+        private final long windowMillis;
+        private final java.util.concurrent.ConcurrentHashMap<String, long[]> windows =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        RegistrationRateLimiter(int maxPerWindow, long windowMillis) {
+            this.maxPerWindow = maxPerWindow;
+            this.windowMillis = windowMillis;
+        }
+
+        /** Returns seconds to wait when limited, or 0 when allowed. */
+        long tryAcquire(String key, long nowMillis) {
+            long[] window = windows.compute(key, (k, existing) -> {
+                if (existing == null || nowMillis - existing[0] >= windowMillis) {
+                    return new long[] {nowMillis, 1};
+                }
+                existing[1]++;
+                return existing;
+            });
+            if (windows.size() > 1000) {
+                windows.entrySet().removeIf(
+                        e -> nowMillis - e.getValue()[0] >= windowMillis);
+            }
+            if (window[1] > maxPerWindow) {
+                long remaining = window[0] + windowMillis - nowMillis;
+                return Math.max(1, (remaining + 999) / 1000);
+            }
+            return 0;
+        }
+    }
 
     public static void main(String[] args) throws IOException {
         RegisterApp app = new RegisterApp();
@@ -87,7 +134,7 @@ public final class RegisterApp {
 
     private void handleHome(HttpExchange exchange) throws IOException {
         if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            send(exchange, 405, "text/plain", "Method not allowed");
+            methodNotAllowed(exchange, "GET");
             return;
         }
         String path = exchange.getRequestURI().getPath();
@@ -123,7 +170,7 @@ public final class RegisterApp {
 
     private void handleHealth(HttpExchange exchange) throws IOException {
         if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            send(exchange, 405, "text/plain", "Method not allowed");
+            methodNotAllowed(exchange, "GET");
             return;
         }
         // HttpServer contexts match by prefix, so /healthcheck would
@@ -138,11 +185,23 @@ public final class RegisterApp {
 
     private void handleRegister(HttpExchange exchange) throws IOException {
         if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            send(exchange, 405, "text/plain", "Method not allowed");
+            methodNotAllowed(exchange, "POST");
             return;
         }
         if (!"/register".equals(exchange.getRequestURI().getPath())) {
             send(exchange, 404, "text/plain", "Not found");
+            return;
+        }
+        // Rate-limit before reading the body or hashing anything:
+        // the cheapest possible rejection for an abusive caller.
+        String clientAddress = exchange.getRemoteAddress() == null
+                ? "unknown"
+                : exchange.getRemoteAddress().getAddress().getHostAddress();
+        long retryAfter = rateLimiter.tryAcquire(clientAddress, System.currentTimeMillis());
+        if (retryAfter > 0) {
+            exchange.getResponseHeaders().set("Retry-After", String.valueOf(retryAfter));
+            send(exchange, 429, "application/json",
+                    "{\"error\":\"Too many registrations from this address, please retry later.\"}");
             return;
         }
         byte[] bodyBytes = readBody(exchange.getRequestBody());
@@ -179,14 +238,23 @@ public final class RegisterApp {
 
     private void handleUsers(HttpExchange exchange) throws IOException {
         if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            send(exchange, 405, "text/plain", "Method not allowed");
+            methodNotAllowed(exchange, "GET");
             return;
         }
         String path = exchange.getRequestURI().getPath();
         if ("/users".equals(path) || "/users/".equals(path)) {
+            int[] page;
+            try {
+                page = parsePagination(exchange.getRequestURI().getRawQuery());
+            } catch (IllegalArgumentException e) {
+                send(exchange, 400, "application/json",
+                        "{\"error\":\"" + User.escape(e.getMessage()) + "\"}");
+                return;
+            }
+            exchange.getResponseHeaders().set("X-Total-Count", String.valueOf(store.count()));
             StringBuilder json = new StringBuilder("[");
             boolean first = true;
-            for (User user : store.list()) {
+            for (User user : store.list(page[0], page[1])) {
                 if (!first) {
                     json.append(",");
                 }
@@ -235,6 +303,48 @@ public final class RegisterApp {
             }
         }
         return form;
+    }
+
+    /**
+     * Parses limit/offset query parameters for GET /users. Returns
+     * {limit, offset} with defaults applied and the limit clamped to
+     * {@link #MAX_PAGE_LIMIT}; non-numeric or negative values are a
+     * client error, not silently ignored.
+     */
+    static int[] parsePagination(String rawQuery) {
+        int limit = DEFAULT_PAGE_LIMIT;
+        int offset = 0;
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return new int[] {limit, offset};
+        }
+        for (String pair : rawQuery.split("&")) {
+            int equals = pair.indexOf('=');
+            if (equals <= 0) {
+                continue;
+            }
+            String key = pair.substring(0, equals);
+            String value = pair.substring(equals + 1);
+            try {
+                if ("limit".equals(key)) {
+                    limit = Integer.parseInt(value);
+                } else if ("offset".equals(key)) {
+                    offset = Integer.parseInt(value);
+                }
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("limit and offset must be whole numbers.");
+            }
+        }
+        if (limit < 1 || offset < 0) {
+            throw new IllegalArgumentException("limit must be at least 1 and offset at least 0.");
+        }
+        return new int[] {Math.min(limit, MAX_PAGE_LIMIT), offset};
+    }
+
+    /** 405 responses must say which method the resource does accept. */
+    private static void methodNotAllowed(HttpExchange exchange, String allowed)
+            throws IOException {
+        exchange.getResponseHeaders().set("Allow", allowed);
+        send(exchange, 405, "text/plain", "Method not allowed");
     }
 
     private static void send(HttpExchange exchange, int status, String contentType, String body)
