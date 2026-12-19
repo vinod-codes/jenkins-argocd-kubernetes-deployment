@@ -199,6 +199,63 @@ class RegisterAppTest {
         assertEquals("third@example.com", users.get(2).getEmail());
     }
 
+    @Test
+    void rateLimiterAllowsUpToTheLimitThenBlocks() {
+        RegisterApp.RegistrationRateLimiter limiter =
+                new RegisterApp.RegistrationRateLimiter(3, 60_000);
+        long now = 1_000_000L;
+        assertEquals(0, limiter.tryAcquire("10.0.0.1", now));
+        assertEquals(0, limiter.tryAcquire("10.0.0.1", now));
+        assertEquals(0, limiter.tryAcquire("10.0.0.1", now));
+        // Fourth attempt in the window is blocked with a retry delay.
+        assertTrue(limiter.tryAcquire("10.0.0.1", now) >= 1);
+        // A different address has its own window.
+        assertEquals(0, limiter.tryAcquire("10.0.0.2", now));
+        // After the window passes, the first address may register again.
+        assertEquals(0, limiter.tryAcquire("10.0.0.1", now + 60_000));
+    }
+
+    @Test
+    void paginationDefaultsClampsAndRejectsBadValues() {
+        assertEquals(RegisterApp.DEFAULT_PAGE_LIMIT, RegisterApp.parsePagination(null)[0]);
+        assertEquals(0, RegisterApp.parsePagination(null)[1]);
+        int[] page = RegisterApp.parsePagination("limit=10&offset=20");
+        assertEquals(10, page[0]);
+        assertEquals(20, page[1]);
+        // Oversized limits clamp instead of dumping the whole store.
+        assertEquals(RegisterApp.MAX_PAGE_LIMIT,
+                RegisterApp.parsePagination("limit=99999")[0]);
+        assertThrows(IllegalArgumentException.class,
+                () -> RegisterApp.parsePagination("limit=abc"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RegisterApp.parsePagination("limit=0"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RegisterApp.parsePagination("offset=-1"));
+    }
+
+    @Test
+    void userListPagesInRegistrationOrder() {
+        UserStore store = new UserStore();
+        store.register("One", "one@example.com", "secret123");
+        store.register("Two", "two@example.com", "secret123");
+        store.register("Three", "three@example.com", "secret123");
+        assertEquals(2, store.list(2, 0).size());
+        assertEquals("one@example.com", store.list(2, 0).get(0).getEmail());
+        assertEquals(1, store.list(2, 2).size());
+        assertEquals("three@example.com", store.list(2, 2).get(0).getEmail());
+        assertEquals(0, store.list(2, 99).size());
+    }
+
+    @Test
+    void rejectsHyphenEdgeDomainLabels() {
+        UserStore store = new UserStore();
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod", "vinod@-example.com", "secret123"));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod", "vinod@example-.com", "secret123"));
+        assertEquals(0, store.count());
+    }
+
     /**
      * Starts the real HTTP server on an ephemeral port and stops it again.
      * The full HTTP round-trip (health, register, list users) is verified
