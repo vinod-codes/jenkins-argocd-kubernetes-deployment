@@ -78,7 +78,8 @@ public final class UserStore {
                 || !EMAIL_PATTERN.matcher(email.trim()).matches()
                 || email.trim().split("@")[0].startsWith(".")
                 || email.trim().split("@")[0].endsWith(".")
-                || email.trim().contains("..")) {
+                || email.trim().contains("..")
+                || hasHyphenEdgeDomainLabel(email.trim())) {
             throw new IllegalArgumentException("A valid email address is required.");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
@@ -106,17 +107,45 @@ public final class UserStore {
         return user;
     }
 
+    // Domain labels may not start or end with a hyphen (DNS rules):
+    // a@-example.com and a@example-.com match the regex above but are
+    // not deliverable addresses.
+    private static boolean hasHyphenEdgeDomainLabel(String email) {
+        int at = email.lastIndexOf('@');
+        if (at < 0) {
+            return false;
+        }
+        for (String label : email.substring(at + 1).split("\\.")) {
+            if (label.startsWith("-") || label.endsWith("-")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public User findById(long id) {
         return users.get(id);
     }
 
     public List<User> list() {
+        return list(Integer.MAX_VALUE, 0);
+    }
+
+    /**
+     * One page of users in registration order. The store holds up to
+     * {@link #MAX_USERS} records, so /users must not serialize all of
+     * them into a single response: callers page with limit/offset and
+     * read the total from the X-Total-Count header.
+     */
+    public List<User> list(int limit, int offset) {
         // ConcurrentHashMap iteration order is unspecified, so sort by
         // id: /users then returns users in registration order instead
         // of an order that changes between calls.
         List<User> result = new ArrayList<>(users.values());
         result.sort(java.util.Comparator.comparingLong(User::getId));
-        return result;
+        int from = Math.min(Math.max(offset, 0), result.size());
+        int to = Math.min(from + Math.max(limit, 0), result.size());
+        return new ArrayList<>(result.subList(from, to));
     }
 
     public int count() {
