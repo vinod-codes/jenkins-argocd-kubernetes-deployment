@@ -264,7 +264,7 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 22 tests, 0 failures — validation rules (blank name, bad email (including dot-edge local parts and hyphen-edge domain labels),
+Expected: 23 tests, 0 failures — validation rules (blank name, name normalisation (control/format characters stripped, repeated whitespace collapsed), bad email (including dot-edge local parts and hyphen-edge domain labels),
 short password, duplicate email, overlong name/email/password), salted
 PBKDF2 password hashing (verify + per-user salt), JSON output including
 control-character escaping, malformed form data, the 16 KB request-body
@@ -273,7 +273,7 @@ startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
 out-of-range values fall back to 8080), the per-IP registration rate
 limiter, and /users pagination (defaults, clamping, bad values, page
-slicing). Verified 19 Dec 2026: 22 tests,
+slicing). Verified 21 Dec 2026: 23 tests,
 0 failures (screenshots below). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
@@ -317,17 +317,16 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 19 Dec 2026 — the app, Maven
+Real output from running the project locally on 21 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
 (The live API check ran on port 18081.)
 
-### Unit tests — 22/22 pass (19 Dec 2026)
+### Unit tests — 23/23 pass (21 Dec 2026)
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
-The 19 December 2026 run covers all 22 tests, including the dot-edge
-email local-part test and the hyphen-edge domain-label test added that
-day (see [Testing](#testing)).
+The 21 December 2026 run covers all 23 tests, including the name
+normalisation test added that day (see [Testing](#testing)).
 
 ### Live API check — the app running, hit with curl
 
