@@ -1,18 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="253" viewBox="0 0 1080 253" role="img" aria-label="register-app live API (19 Dec 2026)">
-<rect width="1080" height="253" rx="10" fill="#0d1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="190" viewBox="0 0 1080 190" role="img" aria-label="register-app live API (21 Dec 2026)">
+<rect width="1080" height="190" rx="10" fill="#0d1117"/>
 <rect width="1080" height="38" rx="10" fill="#161b22"/>
 <rect y="28" width="1080" height="10" fill="#161b22"/>
 <circle cx="22" cy="19" r="6" fill="#ff5f56"/>
 <circle cx="42" cy="19" r="6" fill="#ffbd2e"/>
 <circle cx="62" cy="19" r="6" fill="#27c93f"/>
-<text x="94" y="24" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#8b949e">register-app live API (19 Dec 2026)</text>
+<text x="94" y="24" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#8b949e">register-app live API (21 Dec 2026)</text>
 <text x="22" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s localhost:18082/health</text>
 <text x="22" y="80" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">{"status":"ok","service":"register-app"}</text>
-<text x="22" y="101" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="101" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s -X POST localhost:18082/register -d "name=Vinod G&amp;email=vinod@example.com&amp;password=secret123"</text>
-<text x="22" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-12-19T04:55:05.593063665Z"}</text>
-<text x="22" y="143" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="143" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s -X POST localhost:18082/register -d "name=Vinod&amp;email=vinod@-example.com&amp;password=secret123"</text>
-<text x="22" y="164" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">{"error":"A valid email address is required."}</text>
-<text x="22" y="185" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">HTTP 400</text>
-<text x="22" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s localhost:18082/users</text>
-<text x="22" y="227" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-12-19T04:55:05.593063665Z"}]</text>
+<text x="22" y="101" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="101" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s -X POST localhost:18082/register -d "name=Vinod%20%20%20G&amp;email=vinod@example.com&amp;password=&lt;redacted&gt;"</text>
+<text x="22" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-12-21T04:55:00.850000501Z"}</text>
+<text x="22" y="143" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#7ee787" font-weight="bold">$</text><text x="38" y="143" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#e6edf3" font-weight="bold">curl -s localhost:18082/users</text>
+<text x="22" y="164" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9">[{"id":1,"name":"Vinod G","email":"vinod@example.com","createdAt":"2026-12-21T04:55:00.850000501Z"}]</text>
 </svg>
