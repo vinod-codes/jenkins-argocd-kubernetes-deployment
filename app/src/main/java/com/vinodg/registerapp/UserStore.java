@@ -67,10 +67,22 @@ public final class UserStore {
      * {@link IllegalArgumentException} with a plain-English reason.
      */
     public User register(String name, String email, String password) {
-        if (name == null || name.isBlank()) {
+        // Normalise the stored name: control characters (newlines,
+        // tabs, escape codes) and Unicode format characters (bidi
+        // overrides, zero-width marks) must not survive into stored
+        // records, JSON responses or log lines, where they enable
+        // log forging and visual text reordering. Repeated internal
+        // whitespace collapses to single spaces. Real names are
+        // unchanged by this.
+        String cleanName = name == null ? ""
+                : name.replaceAll("\\p{Cntrl}+", " ")
+                        .replaceAll("\\p{Cf}+", "")
+                        .replaceAll("\\s+", " ")
+                        .trim();
+        if (cleanName.isBlank()) {
             throw new IllegalArgumentException("Name is required.");
         }
-        if (name.trim().length() > MAX_NAME_LENGTH) {
+        if (cleanName.length() > MAX_NAME_LENGTH) {
             throw new IllegalArgumentException(
                     "Name must be at most " + MAX_NAME_LENGTH + " characters.");
         }
@@ -101,7 +113,7 @@ public final class UserStore {
         if (emailIndex.putIfAbsent(cleanEmail, id) != null) {
             throw new IllegalArgumentException("This email is already registered.");
         }
-        User user = new User(id, name.trim(), cleanEmail,
+        User user = new User(id, cleanName, cleanEmail,
                 hashPassword(password), Instant.now().toString());
         users.put(id, user);
         return user;
