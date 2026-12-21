@@ -30,6 +30,18 @@ class RegisterAppTest {
     }
 
     @Test
+    void registerNormalisesNameWhitespaceAndControlCharacters() {
+        // Newlines/tabs and bidi format marks in a name must not be
+        // stored (log forging / visual reordering); repeated spaces
+        // collapse to one.
+        UserStore store = new UserStore();
+        User user = store.register("  Vinod\n\t  G\u202E  ", "vinod@example.com", "secret123");
+        assertEquals("Vinod G", user.getName());
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("\n\t\u202E", "b@example.com", "secret123"));
+    }
+
+    @Test
     void registerRejectsDotEdgeEmailLocalParts() {
         UserStore store = new UserStore();
         for (String bad : new String[] {".a@example.com", "a.@example.com", "a..b@example.com"}) {
@@ -95,10 +107,15 @@ class RegisterAppTest {
 
     @Test
     void userJsonEscapesControlCharacters() {
+        // Control characters are normalised out of the stored name
+        // (see registerNormalisesNameWhitespaceAndControlCharacters),
+        // and JSON output still escapes quotes so a name can never
+        // break out of its JSON string.
         UserStore store = new UserStore();
         User user = store.register("A\nB\t\"C\"", "a@example.com", "secret123");
+        assertEquals("A B \"C\"", user.getName());
         String json = user.toJson();
-        assertTrue(json.contains("A\\nB\\t\\\"C\\\""));
+        assertTrue(json.contains("A B \\\"C\\\""));
         assertTrue(!json.contains("A\nB"));
     }
 
