@@ -273,6 +273,17 @@ class RegisterAppTest {
         assertEquals(0, store.count());
     }
 
+    @Test
+    void rejectsOverlongDomainLabels() {
+        // DNS labels are at most 63 characters; a 64-character label
+        // matches the email regex but is not a deliverable address.
+        UserStore store = new UserStore();
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod",
+                        "vinod@" + "a".repeat(64) + ".com", "secret123"));
+        assertEquals(0, store.count());
+    }
+
     /**
      * Starts the real HTTP server on an ephemeral port and stops it again.
      * The full HTTP round-trip (health, register, list users) is verified
