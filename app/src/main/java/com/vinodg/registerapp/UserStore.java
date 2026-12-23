@@ -91,7 +91,7 @@ public final class UserStore {
                 || email.trim().split("@")[0].startsWith(".")
                 || email.trim().split("@")[0].endsWith(".")
                 || email.trim().contains("..")
-                || hasHyphenEdgeDomainLabel(email.trim())) {
+                || hasInvalidDomainLabel(email.trim())) {
             throw new IllegalArgumentException("A valid email address is required.");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
@@ -119,16 +119,18 @@ public final class UserStore {
         return user;
     }
 
-    // Domain labels may not start or end with a hyphen (DNS rules):
-    // a@-example.com and a@example-.com match the regex above but are
-    // not deliverable addresses.
-    private static boolean hasHyphenEdgeDomainLabel(String email) {
+    // Domain labels follow DNS rules: 1-63 characters each, and they
+    // may not start or end with a hyphen. a@-example.com,
+    // a@example-.com and a 64-character label all match the regex
+    // above but are not deliverable addresses.
+    private static boolean hasInvalidDomainLabel(String email) {
         int at = email.lastIndexOf('@');
         if (at < 0) {
             return false;
         }
         for (String label : email.substring(at + 1).split("\\.")) {
-            if (label.startsWith("-") || label.endsWith("-")) {
+            if (label.isEmpty() || label.length() > 63
+                    || label.startsWith("-") || label.endsWith("-")) {
                 return true;
             }
         }
