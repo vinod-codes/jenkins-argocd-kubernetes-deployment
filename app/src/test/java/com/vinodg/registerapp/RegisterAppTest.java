@@ -303,4 +303,16 @@ class RegisterAppTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void registerNormalisesNonBreakingSpacesInName() {
+        // A name pasted from a web page often carries U+00A0 instead
+        // of a plain space; Java's \s does not match it, so without
+        // explicit handling it would be stored as-is.
+        UserStore store = new UserStore();
+        User user = store.register("\u00A0Vinod\u00A0\u00A0G\u00A0", "vinod@example.com", "secret123");
+        assertEquals("Vinod G", user.getName());
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("\u00A0\u3000", "b@example.com", "secret123"));
+    }
 }
