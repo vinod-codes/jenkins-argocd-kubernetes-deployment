@@ -72,12 +72,15 @@ public final class UserStore {
         // overrides, zero-width marks) must not survive into stored
         // records, JSON responses or log lines, where they enable
         // log forging and visual text reordering. Repeated internal
-        // whitespace collapses to single spaces. Real names are
+        // whitespace collapses to single spaces. Java's \s does not
+        // match non-breaking or other Unicode spaces (a name pasted
+        // from a web page often carries U+00A0), so those are listed
+        // explicitly. Real names are
         // unchanged by this.
         String cleanName = name == null ? ""
                 : name.replaceAll("\\p{Cntrl}+", " ")
                         .replaceAll("\\p{Cf}+", "")
-                        .replaceAll("\\s+", " ")
+                        .replaceAll("[\\s\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]+", " ")
                         .trim();
         if (cleanName.isBlank()) {
             throw new IllegalArgumentException("Name is required.");
