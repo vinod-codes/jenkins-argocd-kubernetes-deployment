@@ -264,7 +264,7 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 24 tests, 0 failures — validation rules (blank name, name normalisation (control/format characters stripped, repeated whitespace collapsed), bad email (including dot-edge local parts, hyphen-edge domain labels and overlong 64-character domain labels),
+Expected: 25 tests, 0 failures — validation rules (blank name, name normalisation (control/format characters stripped, repeated whitespace including non-breaking spaces collapsed), bad email (including dot-edge local parts, hyphen-edge domain labels and overlong 64-character domain labels),
 short password, duplicate email, overlong name/email/password), salted
 PBKDF2 password hashing (verify + per-user salt), JSON output including
 control-character escaping, malformed form data, the 16 KB request-body
@@ -273,7 +273,7 @@ startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
 out-of-range values fall back to 8080), the per-IP registration rate
 limiter, and /users pagination (defaults, clamping, bad values, page
-slicing). Verified 23 Dec 2026: 24 tests,
+slicing). Verified 25 Dec 2026: 25 tests,
 0 failures (screenshots below). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
@@ -317,16 +317,16 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 23 Dec 2026 — the app, Maven
+Real output from running the project locally on 25 Dec 2026 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
-(The live API check ran on port 18081.)
+(The live API check ran on port 3109.)
 
-### Unit tests — 24/24 pass (23 Dec 2026)
+### Unit tests — 25/25 pass (25 Dec 2026)
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
-The 23 December 2026 run covers all 24 tests, including the overlong
-domain-label email test added that day (see [Testing](#testing)).
+The 25 December 2026 run covers all 25 tests, including the non-breaking-space name normalisation test added that day, plus the overlong
+domain-label email test (see [Testing](#testing)).
 
 ### Live API check — the app running, hit with curl
 
