@@ -315,4 +315,18 @@ class RegisterAppTest {
         assertThrows(IllegalArgumentException.class,
                 () -> store.register("\u00A0\u3000", "b@example.com", "secret123"));
     }
+
+    @Test
+    void registerRejectsOverlongEmailLocalPart() {
+        // RFC 5321 caps the local part (before the @) at 64
+        // characters. A 65-character one matches the address regex
+        // but no mail server will accept it, so registration refuses
+        // it; exactly 64 characters is still accepted.
+        UserStore store = new UserStore();
+        String local64 = "a".repeat(64);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.register("Vinod G", local64 + "a@example.com", "secret123"));
+        User user = store.register("Vinod G", local64 + "@example.com", "secret123");
+        assertEquals(local64 + "@example.com", user.getEmail());
+    }
 }
