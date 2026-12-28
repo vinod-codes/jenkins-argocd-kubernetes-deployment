@@ -89,8 +89,12 @@ public final class UserStore {
             throw new IllegalArgumentException(
                     "Name must be at most " + MAX_NAME_LENGTH + " characters.");
         }
+        // The local part (before the @) is capped at 64 characters by
+        // RFC 5321; a longer one matches the regex but no mail server
+        // will accept it, so it is rejected here instead of stored.
         if (email == null || email.trim().length() > MAX_EMAIL_LENGTH
                 || !EMAIL_PATTERN.matcher(email.trim()).matches()
+                || email.trim().split("@")[0].length() > 64
                 || email.trim().split("@")[0].startsWith(".")
                 || email.trim().split("@")[0].endsWith(".")
                 || email.trim().contains("..")
