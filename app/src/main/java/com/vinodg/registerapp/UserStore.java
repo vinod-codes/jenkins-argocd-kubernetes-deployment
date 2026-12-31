@@ -75,11 +75,15 @@ public final class UserStore {
         // whitespace collapses to single spaces. Java's \s does not
         // match non-breaking or other Unicode spaces (a name pasted
         // from a web page often carries U+00A0), so those are listed
-        // explicitly. Real names are
-        // unchanged by this.
+        // explicitly. The two joiners are kept: U+200C (zero-width
+        // non-joiner) is part of correctly spelled Persian/Arabic
+        // names, and U+200D (zero-width joiner) is what holds
+        // multi-person emoji together — stripping either mangles a
+        // real name instead of protecting the record. Other real
+        // names are unchanged by this.
         String cleanName = name == null ? ""
                 : name.replaceAll("\\p{Cntrl}+", " ")
-                        .replaceAll("\\p{Cf}+", "")
+                        .replaceAll("[\\p{Cf}&&[^\\u200C\\u200D]]+", "")
                         .replaceAll("[\\s\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]+", " ")
                         .trim();
         if (cleanName.isBlank()) {
