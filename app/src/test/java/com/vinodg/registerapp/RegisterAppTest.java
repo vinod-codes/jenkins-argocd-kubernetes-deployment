@@ -329,4 +329,16 @@ class RegisterAppTest {
         User user = store.register("Vinod G", local64 + "@example.com", "secret123");
         assertEquals(local64 + "@example.com", user.getEmail());
     }
+
+    @Test
+    void registerKeepsJoinerCharactersInName() {
+        // U+200C (zero-width non-joiner) is part of correctly spelled
+        // Persian/Arabic names and U+200D (zero-width joiner) holds
+        // multi-person emoji together, so both survive normalisation;
+        // U+202E (right-to-left override) must still be stripped.
+        UserStore store = new UserStore();
+        User user = store.register("A\u200CB \uD83D\uDC68\u200D\uD83D\uDC69\u202E",
+                "joiner@example.com", "secret123");
+        assertEquals("A\u200CB \uD83D\uDC68\u200D\uD83D\uDC69", user.getName());
+    }
 }
