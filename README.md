@@ -264,7 +264,7 @@ With only a JRE on the `PATH` the build fails with
 `release version 17 not supported`, because there is no compiler for Maven
 to use — that is an environment problem, not a project problem.
 
-Expected: 27 tests, 0 failures — validation rules (blank name, name normalisation (control/format characters stripped, repeated whitespace including non-breaking spaces collapsed), bad email (including dot-edge local parts, hyphen-edge domain labels and overlong 64-character domain labels),
+Expected: 28 tests, 0 failures — validation rules (blank name, name normalisation (control/format characters stripped, repeated whitespace including non-breaking spaces collapsed), bad email (including dot-edge local parts, hyphen-edge domain labels and overlong 64-character domain labels),
 short password, duplicate email, overlong name/email/password), salted
 PBKDF2 password hashing (verify + per-user salt), JSON output including
 control-character escaping, malformed form data, the 16 KB request-body
@@ -273,7 +273,7 @@ startup, concurrent duplicate registration (exactly one of 10 threads
 registering the same email wins), and PORT parsing (invalid, blank and
 out-of-range values fall back to 8080), the per-IP registration rate
 limiter, and /users pagination (defaults, clamping, bad values, page
-slicing). Verified 31 Dec 2026: 27 tests,
+slicing). Verified 2 Jan 2027: 28 tests,
 0 failures (screenshots below). In this sandbox Maven runs offline against a pre-populated local
 repository (`-o -Dmaven.repo.local=$HOME/workspace/.m2`) because the sandbox
 blocks Java TCP connections to Maven Central; on a Jenkins agent or a
@@ -317,15 +317,15 @@ Not tested locally (needs real infrastructure, documented honestly):
 
 ## Screenshots
 
-Real output from running the project locally on 31 Dec 2026 — the app, Maven
+Real output from running the project locally on 2 Jan 2027 — the app, Maven
 and the manifests on this machine. No cluster, no Jenkins, no AWS involved.
 (The live API check ran on port 3109.)
 
-### Unit tests — 27/27 pass (31 Dec 2026)
+### Unit tests — 28/28 pass (2 Jan 2027)
 
 ![Maven test run](docs/screenshots/01-tests.svg)
 
-The 31 December 2026 run covers all 27 tests, including the new joiner-character name test added that day (zero-width joiner/non-joiner kept in names, bidi overrides still stripped), the overlong email local-part test (a local part over the RFC 5321 limit of 64 characters is rejected), the non-breaking-space name normalisation test, plus the overlong
+The 2 January 2027 run covers all 28 tests, including the new unpaired-surrogate and line-separator name test added that day (half of a truncated emoji stripped, U+2028/U+2029 collapsed to a space, whole emoji kept), the joiner-character name test (zero-width joiner/non-joiner kept in names, bidi overrides still stripped), the overlong email local-part test (a local part over the RFC 5321 limit of 64 characters is rejected), the non-breaking-space name normalisation test, plus the overlong
 domain-label email test (see [Testing](#testing)).
 
 ### Live API check — the app running, hit with curl
