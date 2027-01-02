@@ -81,10 +81,17 @@ public final class UserStore {
         // multi-person emoji together — stripping either mangles a
         // real name instead of protecting the record. Other real
         // names are unchanged by this.
+        // Unpaired surrogates (half of a truncated emoji) have no
+        // valid UTF-8 encoding and must not be stored either; whole
+        // pairs stay. U+2028/U+2029 (line/paragraph separators)
+        // break lines like a newline but Java's \s misses them, so
+        // they collapse to a space with the other Unicode spaces.
         String cleanName = name == null ? ""
                 : name.replaceAll("\\p{Cntrl}+", " ")
                         .replaceAll("[\\p{Cf}&&[^\\u200C\\u200D]]+", "")
-                        .replaceAll("[\\s\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]+", " ")
+                        .replaceAll("(?<![\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]"
+                                + "|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])", "")
+                        .replaceAll("[\\s\\u00A0\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+", " ")
                         .trim();
         if (cleanName.isBlank()) {
             throw new IllegalArgumentException("Name is required.");
