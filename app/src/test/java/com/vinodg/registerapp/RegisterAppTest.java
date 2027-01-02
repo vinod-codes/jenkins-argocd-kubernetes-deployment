@@ -341,4 +341,16 @@ class RegisterAppTest {
                 "joiner@example.com", "secret123");
         assertEquals("A\u200CB \uD83D\uDC68\u200D\uD83D\uDC69", user.getName());
     }
+
+    @Test
+    void registerStripsUnpairedSurrogatesAndLineSeparatorsInName() {
+        // Half of a surrogate pair (a truncated emoji) has no valid
+        // UTF-8 encoding and must not be stored; U+2028/U+2029 break
+        // lines like a newline but Java's \s misses them, so they
+        // collapse to a plain space. Whole emoji stay.
+        UserStore store = new UserStore();
+        User user = store.register("Vinod\uD83D\u2028G \uD83D\uDC68",
+                "surrogate@example.com", "secret123");
+        assertEquals("Vinod G \uD83D\uDC68", user.getName());
+    }
 }
